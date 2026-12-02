@@ -24,6 +24,7 @@ fun ProviderKind.titleRes(): Int = when (this) {
     ProviderKind.LLM_ROUTER -> R.string.provider_title_openrouter
     ProviderKind.DEEPSEEK -> R.string.provider_title_deepseek
     ProviderKind.KIMI -> R.string.provider_title_kimi
+    ProviderKind.ORCA -> R.string.provider_title_orca
     ProviderKind.OPENCODE_ZEN -> R.string.provider_title_opencode
     ProviderKind.OPENCODE_GO -> R.string.provider_title_opencode_go
     ProviderKind.NVIDIA_NIM -> R.string.provider_title_nvidia
@@ -36,7 +37,7 @@ fun ProviderKind.subtitleRes(): Int = when (this) {
     ProviderKind.ANTHROPIC -> R.string.provider_subtitle_anthropic
     ProviderKind.LLM_ROUTER -> R.string.provider_subtitle_openrouter
     ProviderKind.DEEPSEEK -> R.string.provider_subtitle_deepseek
-    ProviderKind.KIMI, ProviderKind.CUSTOM -> R.string.provider_subtitle_anthropic_compatible
+    ProviderKind.KIMI, ProviderKind.ORCA, ProviderKind.CUSTOM -> R.string.provider_subtitle_anthropic_compatible
     ProviderKind.OPENCODE_ZEN -> R.string.provider_subtitle_opencode
     ProviderKind.OPENCODE_GO -> R.string.provider_subtitle_opencode_go
     ProviderKind.NVIDIA_NIM -> R.string.provider_subtitle_nvidia

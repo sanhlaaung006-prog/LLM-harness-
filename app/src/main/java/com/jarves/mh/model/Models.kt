@@ -23,6 +23,7 @@ enum class ProviderKind(
     LLM_ROUTER("OpenRouter", "Use your OpenRouter API key", ProviderProtocol.OPENROUTER, "https://openrouter.ai/api", "~anthropic/claude-sonnet-latest"),
     DEEPSEEK("DeepSeek", "Use your DeepSeek API key", ProviderProtocol.ANTHROPIC_GATEWAY, "https://api.deepseek.com/anthropic", "deepseek-v4-flash"),
     KIMI("Kimi", "Anthropic-compatible endpoint", ProviderProtocol.ANTHROPIC_GATEWAY, "https://api.moonshot.ai/anthropic", "kimi-k2.6", true),
+    ORCA("Orca", "Anthropic-compatible router", ProviderProtocol.ANTHROPIC_GATEWAY, "", "", true),
     OPENCODE_ZEN(
         "OpenCode Zen",
         "Models through the OpenCode Zen gateway",
@@ -96,6 +97,7 @@ val DEEPSEEK_HARNESS_PROVIDERS: Set<ProviderKind> = setOf(
     ProviderKind.ANTHROPIC,
     ProviderKind.LLM_ROUTER,
     ProviderKind.KIMI,
+    ProviderKind.ORCA,
     ProviderKind.NVIDIA_NIM,
     ProviderKind.OPENCODE_GO,
     ProviderKind.CUSTOM,
@@ -103,6 +105,7 @@ val DEEPSEEK_HARNESS_PROVIDERS: Set<ProviderKind> = setOf(
 
 val DSH_PROTOCOL_PROVIDERS: Set<ProviderKind> = setOf(
     ProviderKind.KIMI,
+    ProviderKind.ORCA,
     ProviderKind.OPENCODE_ZEN,
     ProviderKind.NVIDIA_NIM,
     ProviderKind.CUSTOM,

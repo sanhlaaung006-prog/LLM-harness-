@@ -113,6 +113,29 @@ tuned for the PRoot environment.
 | `dsh-android-device` | Optional, ported from AndroidHarness ideas: expose device-side tools (logcat reading, APK build/install helpers) as dsh tools with explicit approval classes |
 | `dsh-android-skills` | Mounts the AndroidHarness markdown skill library (MIT) as dsh skills |
 | `dsh-android-account` | Bridges dsh's `account` Remote namespace (sign-in, state, profile, balance, notifications) to the native app — see Section 4a |
+| `dsh-android-rea` | Exposes the on-device REA (reverse-engineering/analysis) companion as agent tools: `rea_capabilities` and `rea_analyze` (bounded evidence JSON for a workspace artifact). The native `OnDeviceRea` runner and `ReaWorkspace` UI from the fork base stay; this plugin makes REA available to the agent, not just the human |
+
+Further agent tools ride on what the stack already provides rather than new
+plugins: dsh base ships file/search/shell/web/subagent/MCP tools; the app's
+managed MCP servers (`ManagedMcpServers`) let users attach arbitrary extra
+tools; and the AndroidHarness skill library covers workflow guidance. New
+native-backed tools (logcat, APK build/install) belong in `dsh-android-device`.
+
+### Unified API key vault (implemented)
+
+One native screen (Settings → **API keys**) manages every provider key for both
+engines, on top of the fork base's Keystore AES-GCM `ApiKeyVault` (multi-key
+pools, active-key selection, encrypted backup):
+
+- per-provider key pools with label, masked storage, activate/delete;
+- engine badges showing where a key applies (DeepSeek Harness · Claude Code);
+- the same pool feeds both engines — an OpenRouter key entered once serves
+  either; keys are injected into engine processes only via spawn environment;
+- provider set extended with **Orca** (`ProviderKind.ORCA`, Anthropic-compatible
+  router, user-supplied base URL, selectable wire protocol for dsh routes)
+  alongside OpenRouter/DeepSeek/Anthropic/Kimi/NIM/custom;
+- DeepSeek **account sign-in stays separate** (Section 4a) — it is a grant in
+  dsh's credential store, not an API key in the vault.
 
 ### 4a. DeepSeek account sign-in — native support (required feature)
 

@@ -1,0 +1,235 @@
+package com.jarves.mh.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import com.jarves.mh.R
+import com.jarves.mh.data.ApiKeyVault
+import com.jarves.mh.model.AgentKind
+import com.jarves.mh.model.DEEPSEEK_HARNESS_PROVIDERS
+import com.jarves.mh.model.ProviderKind
+import com.jarves.mh.model.providersForAgent
+
+/**
+ * Unified API key manager: one place to save, activate, and remove provider
+ * keys for every engine (DeepSeek Harness, Claude Code). Keys live in
+ * [ApiKeyVault] (Android Keystore AES-GCM); the same pool feeds both engines,
+ * so an OpenRouter key entered once serves either. DeepSeek account sign-in is
+ * separate (Settings -> DeepSeek account) and does not appear here.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ApiKeysScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val vault = remember { ApiKeyVault(context) }
+    var revision by remember { mutableIntStateOf(0) }
+    var addingFor by remember { mutableStateOf<ProviderKind?>(null) }
+
+    val claudeProviders = remember { providersForAgent(AgentKind.CLAUDE_CODE).toSet() }
+    // CLAUDE is subscription login, not an API key; it has no vault pool.
+    val providers = remember { ProviderKind.entries.filter { it != ProviderKind.CLAUDE } }
+
+    addingFor?.let { kind ->
+        AddKeyDialog(
+            provider = kind,
+            onDismiss = { addingFor = null },
+            onSave = { name, secret ->
+                vault.add(kind.name, name, secret)
+                addingFor = null
+                revision++
+            },
+        )
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.api_keys_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            Modifier.fillMaxSize().padding(padding).imePadding(),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Text(
+                    stringResource(R.string.api_keys_screen_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            items(providers, key = { it.name }) { kind ->
+                ProviderKeyCard(
+                    kind = kind,
+                    vault = vault,
+                    revision = revision,
+                    engineLabel = engineLabelFor(kind, claudeProviders),
+                    onChanged = { revision++ },
+                    onAdd = { addingFor = kind },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun engineLabelFor(kind: ProviderKind, claudeProviders: Set<ProviderKind>): String {
+    val dsh = kind in DEEPSEEK_HARNESS_PROVIDERS
+    val claude = kind in claudeProviders
+    return when {
+        dsh && claude -> stringResource(R.string.api_keys_engines_both)
+        dsh -> stringResource(R.string.api_keys_engines_dsh)
+        else -> stringResource(R.string.api_keys_engines_claude)
+    }
+}
+
+@Composable
+private fun ProviderKeyCard(
+    kind: ProviderKind,
+    vault: ApiKeyVault,
+    revision: Int,
+    engineLabel: String,
+    onChanged: () -> Unit,
+    onAdd: () -> Unit,
+) {
+    // revision is read so the list re-queries after every vault mutation.
+    val keys = remember(revision, kind) { vault.list(kind.name) }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(kind.localizedTitle(), style = MaterialTheme.typography.titleMedium)
+            Text(
+                engineLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (keys.isEmpty()) {
+                Text(
+                    stringResource(R.string.api_keys_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            keys.forEach { info ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(
+                        selected = info.isActive,
+                        onClick = {
+                            vault.activate(kind.name, info.id)
+                            onChanged()
+                        },
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(info.name, style = MaterialTheme.typography.bodyMedium)
+                        if (info.isActive) {
+                            Text(
+                                stringResource(R.string.api_keys_active),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                    IconButton(onClick = {
+                        vault.remove(kind.name, info.id)
+                        onChanged()
+                    }) {
+                        Icon(
+                            Icons.Default.Delete,
+                            contentDescription = stringResource(R.string.api_keys_delete),
+                        )
+                    }
+                }
+            }
+            TextButton(onClick = onAdd) { Text(stringResource(R.string.api_keys_add)) }
+        }
+    }
+}
+
+@Composable
+private fun AddKeyDialog(
+    provider: ProviderKind,
+    onDismiss: () -> Unit,
+    onSave: (name: String, secret: String) -> Unit,
+) {
+    var name by remember { mutableStateOf("") }
+    var secret by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(provider.localizedTitle()) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.api_keys_name_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = secret,
+                    onValueChange = { secret = it },
+                    label = { Text(stringResource(R.string.api_keys_secret_hint)) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = secret.isNotBlank(),
+                onClick = {
+                    onSave(name.ifBlank { defaultKeyLabel(provider) }, secret.trim())
+                },
+            ) { Text(stringResource(R.string.api_keys_save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.api_keys_cancel)) }
+        },
+    )
+}
+
+/** Default label when the user leaves the name blank. Not composable-scoped at call time. */
+private fun defaultKeyLabel(provider: ProviderKind): String = provider.title

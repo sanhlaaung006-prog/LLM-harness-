@@ -314,6 +314,7 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
     val navigationState = rememberSaveableStateHolder()
     var showSkills by rememberSaveable { mutableStateOf(false) }
     var showMcpServers by rememberSaveable { mutableStateOf(false) }
+    var showApiKeys by rememberSaveable { mutableStateOf(false) }
     val activeProjectId = state.activeProject?.id
     var draftSkill by rememberSaveable(activeProjectId, state.activeChatId) { mutableStateOf<String?>(null) }
     when {
@@ -404,6 +405,7 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
                 onToggleTheme = viewModel::toggleTheme,
                 onContinue = viewModel::finishBackgroundSetup,
             )
+        showApiKeys -> ApiKeysScreen(onBack = { showApiKeys = false })
         showMcpServers -> McpServersScreen(onBack = { showMcpServers = false })
         showSkills -> SkillsScreen(
             projectId = activeProjectId,
@@ -499,6 +501,7 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
                 state, viewModel, projectsListState,
                 onOpenSkills = { showSkills = true },
                 onOpenMcpServers = { showMcpServers = true },
+                onOpenApiKeys = { showApiKeys = true },
             )
         }
     }
@@ -2505,6 +2508,7 @@ private fun RootScreenHost(
     projectsListState: LazyListState,
     onOpenSkills: () -> Unit,
     onOpenMcpServers: () -> Unit,
+    onOpenApiKeys: () -> Unit,
 ) {
     var screen by rememberSaveable { mutableStateOf(RootScreen.PROJECTS) }
     var showQuickTerminal by rememberSaveable { mutableStateOf(false) }
@@ -2605,6 +2609,7 @@ private fun RootScreenHost(
                     state = state,
                     onOpenSkills = onOpenSkills,
                     onOpenMcpServers = onOpenMcpServers,
+                    onOpenApiKeys = onOpenApiKeys,
                     showBackupDot = !state.backupFeatureSeen,
                     onBackupOpened = viewModel::markBackupFeatureSeen,
                     onSaveProvider = { profile, key ->
@@ -3121,7 +3126,7 @@ private fun providerSubtitleResource(provider: ProviderKind): Int = when (provid
     ProviderKind.ANTHROPIC -> R.string.provider_subtitle_anthropic
     ProviderKind.LLM_ROUTER -> R.string.provider_subtitle_openrouter
     ProviderKind.DEEPSEEK -> R.string.provider_subtitle_deepseek
-    ProviderKind.KIMI, ProviderKind.CUSTOM -> R.string.provider_subtitle_anthropic_compatible
+    ProviderKind.KIMI, ProviderKind.ORCA, ProviderKind.CUSTOM -> R.string.provider_subtitle_anthropic_compatible
     ProviderKind.OPENCODE_ZEN -> R.string.provider_subtitle_opencode
     ProviderKind.OPENCODE_GO -> R.string.provider_subtitle_opencode_go
     ProviderKind.NVIDIA_NIM -> R.string.provider_subtitle_nvidia

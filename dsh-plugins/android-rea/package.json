@@ -1,0 +1,11 @@
+{
+  "name": "dsh-android-rea",
+  "version": "0.1.0",
+  "description": "Exposes the on-device REA (reverse-engineering/analysis) companion as agent tools: rea_analyze runs a mode (binary, javascript, ...) against a workspace artifact inside the runtime and returns bounded evidence JSON.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "scripts": { "build": "tsc -p ." },
+  "peerDependencies": { "cordis": "*" }
+}

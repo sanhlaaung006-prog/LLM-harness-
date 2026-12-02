@@ -1,0 +1,11 @@
+{
+  "name": "dsh-android-policy",
+  "version": "0.1.0",
+  "description": "Maps dsh approval policy to native permission modes; confines writes to /home/user/work; blocks credential-file reads by default.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "scripts": { "build": "tsc -p ." },
+  "peerDependencies": { "cordis": "*" }
+}

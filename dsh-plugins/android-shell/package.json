@@ -1,0 +1,11 @@
+{
+  "name": "dsh-android-shell",
+  "version": "0.1.0",
+  "description": "Phantom-process-aware shell wrapper: caps build parallelism, classifies SIGKILL/exit-137 child deaths as Android process-killer events.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "scripts": { "build": "tsc -p ." },
+  "peerDependencies": { "cordis": "*" }
+}

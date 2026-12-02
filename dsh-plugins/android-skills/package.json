@@ -1,0 +1,11 @@
+{
+  "name": "dsh-android-skills",
+  "version": "0.1.0",
+  "description": "Mounts the AndroidHarness markdown skill library as dsh skills.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "scripts": { "build": "tsc -p ." },
+  "peerDependencies": { "cordis": "*" }
+}

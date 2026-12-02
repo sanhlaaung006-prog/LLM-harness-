@@ -1,0 +1,13 @@
+# android-acp profile patch — template.
+# The native Settings UI merges user choices into a copy of this file inside
+# $DSH_HOME/profiles/android-acp/. Row ids and exact config keys are fixed in
+# Slice 2 against the pinned dsh version (verify with: dsh --profile android-acp --dump-config).
+#
+# Intended overrides:
+#   - mount dsh-android-shell, dsh-android-policy, dsh-android-preview,
+#     dsh-android-skills, dsh-android-account (dsh-android-device off by default)
+#   - disable HMR (ACP/headless convention)
+#   - downgrade sandbox expectations: Landlock is unavailable under PRoot/Android;
+#     approval policy is the control layer
+#   - default permission mode: confirm-risky
+[]

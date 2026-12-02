@@ -1,0 +1,20 @@
+{
+  "name": "dsh-android-plugins",
+  "private": true,
+  "description": "Custom DeepSeek Harness (dsh) plugin pack for the Android harness. Built against a pinned dsh version; installed into the android-acp profile by the app's RuntimeInstaller.",
+  "workspaces": [
+    "android-shell",
+    "android-policy",
+    "android-preview",
+    "android-device",
+    "android-skills",
+    "android-account"
+  ],
+  "engines": {
+    "node": ">=24.9"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0"
+  },
+  "dshPinnedVersion": "TODO: pin exact @deepseek-ai/dsh version after Slice 0 spike; never @latest"
+}

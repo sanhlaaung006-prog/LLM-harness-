@@ -1,0 +1,11 @@
+{
+  "name": "dsh-android-preview",
+  "version": "0.1.0",
+  "description": "Detects dev servers started in the guest and emits events for the native preview WebView.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "scripts": { "build": "tsc -p ." },
+  "peerDependencies": { "cordis": "*" }
+}

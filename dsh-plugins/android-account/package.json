@@ -1,0 +1,11 @@
+{
+  "name": "dsh-android-account",
+  "version": "0.1.0",
+  "description": "Bridges the dsh account Remote namespace (sign-in, state, profile, balance, notifications) to the native app over a loopback control channel.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "scripts": { "build": "tsc -p ." },
+  "peerDependencies": { "cordis": "*" }
+}

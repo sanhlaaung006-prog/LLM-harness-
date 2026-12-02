@@ -1,0 +1,11 @@
+{
+  "name": "dsh-android-dev",
+  "version": "0.1.0",
+  "description": "On-device dev tools for the agent, in the REA spirit: bounded, approval-classed tools that run inside the Ubuntu runtime (build, test, lint, git, search, tree, format, run, deps, apk, logs, server, profile). Execution routes through android-shell's control channel with the same output caps and wall-clock budgets as rea_analyze.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "scripts": { "build": "tsc -p ." },
+  "peerDependencies": { "cordis": "*" }
+}

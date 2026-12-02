@@ -5,7 +5,8 @@
 #
 # Intended overrides:
 #   - mount dsh-android-shell, dsh-android-policy, dsh-android-preview,
-#     dsh-android-skills, dsh-android-account (dsh-android-device off by default)
+#     dsh-android-skills, dsh-android-account, dsh-android-rea, dsh-android-dev
+#     (dsh-android-device off by default)
 #   - disable HMR (ACP/headless convention)
 #   - downgrade sandbox expectations: Landlock is unavailable under PRoot/Android;
 #     approval policy is the control layer

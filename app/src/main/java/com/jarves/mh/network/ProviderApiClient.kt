@@ -169,6 +169,95 @@ class ProviderApiClient(private val context: Context? = null) {
         }
     }
 
+    /**
+     * Summarize a conversation transcript for context compaction. Returns the
+     * summary text, or null when the call fails (callers fall back to an
+     * extractive summary). Uses the same endpoint/body conventions as
+     * [validate] so every provider kind works unchanged.
+     */
+    suspend fun summarize(
+        baseUrl: String,
+        model: String,
+        apiKey: String,
+        protocol: ProviderProtocol,
+        transcript: String,
+    ): String? = withContext(Dispatchers.IO) {
+        if (baseUrl.isBlank() || model.isBlank() || transcript.isBlank()) return@withContext null
+        val endpoint = messagesEndpoint(baseUrl, protocol)
+        // Anthropic-protocol endpoints read x-api-key and anthropic-version, not
+        // bearer auth; request() only adds them for non-OpenAI bearer protocols.
+        val headers = if (protocol == ProviderProtocol.ANTHROPIC ||
+            protocol == ProviderProtocol.ANTHROPIC_GATEWAY ||
+            protocol == ProviderProtocol.CLAUDE_LOGIN
+        ) {
+            buildMap {
+                put("anthropic-version", "2023-06-01")
+                if (apiKey.isNotBlank()) put("x-api-key", apiKey)
+            }
+        } else {
+            emptyMap()
+        }
+        val prompt = "Summarize the following conversation so work can continue " +
+            "without the original messages. Preserve: goals, decisions, file paths, " +
+            "code changes, errors, and open tasks. Be concise (max ~400 words).\n\n$transcript"
+        val body = when (protocol) {
+            ProviderProtocol.OPENAI_RESPONSES -> JSONObject()
+                .put("model", model)
+                .put(
+                    "input",
+                    JSONArray().put(
+                        JSONObject()
+                            .put("role", "user")
+                            .put(
+                                "content",
+                                JSONArray().put(
+                                    JSONObject()
+                                        .put("type", "input_text")
+                                        .put("text", prompt),
+                                ),
+                            ),
+                    ),
+                )
+                .toString()
+            else -> JSONObject()
+                .put("model", model)
+                .put("max_tokens", 1200)
+                .put(
+                    "messages",
+                    JSONArray().put(
+                        JSONObject().put("role", "user").put("content", prompt),
+                    ),
+                )
+                .toString()
+        }
+        val response = request(
+            endpoint = endpoint,
+            method = "POST",
+            apiKey = apiKey,
+            body = body,
+            protocol = protocol,
+            readTimeoutMs = 60_000,
+            customHeaders = headers,
+        )
+        if (response.code !in 200..299) return@withContext null
+        parseSummary(response.body, protocol)
+    }
+
+    private fun parseSummary(body: String, protocol: ProviderProtocol): String? = runCatching {
+        val json = JSONObject(body)
+        when (protocol) {
+            ProviderProtocol.OPENAI_RESPONSES ->
+                json.optString("output_text").takeIf { it.isNotBlank() }
+            ProviderProtocol.OPENAI_CHAT ->
+                json.optJSONArray("choices")?.optJSONObject(0)
+                    ?.optJSONObject("message")?.optString("content")
+                    ?.takeIf { it.isNotBlank() }
+            else ->
+                json.optJSONArray("content")?.optJSONObject(0)?.optString("text")
+                    ?.takeIf { it.isNotBlank() }
+        }
+    }.getOrNull()
+
     private fun request(
         endpoint: String,
         method: String,

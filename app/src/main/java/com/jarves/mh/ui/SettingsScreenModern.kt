@@ -32,6 +32,8 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Extension
@@ -53,6 +55,7 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -67,6 +70,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -94,6 +98,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jarves.mh.runtime.ContextCompactor
 import com.jarves.mh.BuildConfig
 import com.jarves.mh.data.ApiKeyInfo
 import com.jarves.mh.model.AgentKind
@@ -150,11 +155,18 @@ fun SettingsScreen(
     onRefreshDiagnostics: () -> Unit = {},
     onStopInactiveProcesses: () -> Unit = {},
     onClearRuntimeCache: () -> Unit = {},
+    onAggressiveCacheClear: () -> Unit = {},
     showBackupDot: Boolean = false,
     onBackupOpened: () -> Unit = {},
     onOpenSkills: () -> Unit,
     onOpenMcpServers: () -> Unit,
     onOpenApiKeys: () -> Unit = {},
+    onOpenDevConsole: () -> Unit = {},
+    onToggleCompaction: (Boolean) -> Unit = {},
+    onSetTokenBudget: (Int) -> Unit = {},
+    onCompactNow: () -> Unit = {},
+    onPruneToolOutput: () -> Unit = {},
+    onClearChatHistory: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var expanded by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
@@ -314,6 +326,13 @@ fun SettingsScreen(
                         onRefresh = onRefreshDiagnostics,
                         onStopInactiveProcesses = onStopInactiveProcesses,
                         onClearRuntimeCache = onClearRuntimeCache,
+                        onAggressiveCacheClear = onAggressiveCacheClear,
+                        onOpenDevConsole = onOpenDevConsole,
+                        onToggleCompaction = onToggleCompaction,
+                        onSetTokenBudget = onSetTokenBudget,
+                        onCompactNow = onCompactNow,
+                        onPruneToolOutput = onPruneToolOutput,
+                        onClearChatHistory = onClearChatHistory,
                     )
                 }
             }
@@ -592,6 +611,13 @@ private fun DeveloperDiagnosticsContent(
     onRefresh: () -> Unit,
     onStopInactiveProcesses: () -> Unit,
     onClearRuntimeCache: () -> Unit,
+    onAggressiveCacheClear: () -> Unit = onClearRuntimeCache,
+    onOpenDevConsole: () -> Unit = {},
+    onToggleCompaction: (Boolean) -> Unit = {},
+    onSetTokenBudget: (Int) -> Unit = {},
+    onCompactNow: () -> Unit = {},
+    onPruneToolOutput: () -> Unit = {},
+    onClearChatHistory: () -> Unit = {},
 ) {
     val diagnostics = state.diagnostics
     val busy = state.isRunning || state.projectTerminalRunning || state.androidBuildRunning
@@ -651,6 +677,146 @@ private fun DeveloperDiagnosticsContent(
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+    DiagnosticsCard(stringResource(R.string.settings_dev_tools_title)) {
+        Text(
+            stringResource(R.string.settings_dev_tools_subtitle),
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(10.dp))
+        OutlinedButton(onClick = onOpenDevConsole, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.Terminal, null, Modifier.size(17.dp))
+            Spacer(Modifier.width(7.dp))
+            Text(stringResource(R.string.settings_dev_tools_open))
+        }
+    }
+    DiagnosticsCard(stringResource(R.string.cache_clear_title)) {
+        Text(
+            stringResource(R.string.cache_clear_subtitle),
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(10.dp))
+        OutlinedButton(
+            onClick = onAggressiveCacheClear,
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(Icons.Default.CleaningServices, null, Modifier.size(17.dp))
+            Spacer(Modifier.width(7.dp))
+            Text(stringResource(R.string.cache_clear_button))
+        }
+        if (busy) {
+            Text(
+                stringResource(R.string.cache_clear_note),
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+    DiagnosticsCard(stringResource(R.string.compaction_title)) {
+        Text(
+            stringResource(R.string.compaction_subtitle),
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(6.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.compaction_enabled), fontSize = 13.sp)
+            Switch(checked = state.contextCompactionEnabled, onCheckedChange = onToggleCompaction)
+        }
+        RuntimeInfoRow(
+            stringResource(R.string.compaction_budget),
+            ContextCompactor.formatTokens(state.contextTokenBudget),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(60_000, 120_000, 200_000, 400_000).forEach { budget ->
+                AssistChip(
+                    onClick = { onSetTokenBudget(budget) },
+                    label = { Text(ContextCompactor.formatTokens(budget), fontSize = 12.sp) },
+                    leadingIcon = if (state.contextTokenBudget == budget) {
+                        { Icon(Icons.Default.Check, null, Modifier.size(14.dp)) }
+                    } else {
+                        null
+                    },
+                )
+            }
+        }
+        val used = ContextCompactor.formatTokens(state.contextTokensUsed)
+        val total = ContextCompactor.formatTokens(state.contextTokenBudget)
+        Spacer(Modifier.height(6.dp))
+        LinearProgressIndicator(
+            progress = {
+                if (state.contextTokenBudget <= 0) 0f
+                else (state.contextTokensUsed.toFloat() / state.contextTokenBudget).coerceIn(0f, 1f)
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            stringResource(R.string.compaction_tokens_used, used, total),
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        state.lastCompaction?.let { meter ->
+            Text(
+                stringResource(
+                    R.string.compaction_last,
+                    meter.summarizedMessages,
+                    meter.prunedToolOutputs,
+                    ContextCompactor.formatTokens(meter.savedTokens),
+                ),
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        } ?: Text(
+            stringResource(R.string.compaction_last_none),
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            stringResource(R.string.compaction_saved, ContextCompactor.formatTokens(state.tokensSavedTotal)),
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onCompactNow, enabled = !busy) {
+                Text(stringResource(R.string.compaction_run_now), fontSize = 12.sp)
+            }
+            OutlinedButton(onClick = onPruneToolOutput) {
+                Text(stringResource(R.string.compaction_prune), fontSize = 12.sp)
+            }
+        }
+        var confirmClear by remember { mutableStateOf(false) }
+        if (confirmClear) {
+            AlertDialog(
+                onDismissRequest = { confirmClear = false },
+                title = { Text(stringResource(R.string.compaction_clear_chat)) },
+                text = { Text(stringResource(R.string.compaction_clear_chat_confirm)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmClear = false
+                        onClearChatHistory()
+                    }) { Text(stringResource(R.string.compaction_clear_chat)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmClear = false }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                },
+            )
+        }
+        TextButton(onClick = { confirmClear = true }) {
+            Icon(Icons.Default.DeleteForever, null, Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.compaction_clear_chat), fontSize = 12.sp)
         }
     }
     DiagnosticsCard(stringResource(R.string.diagnostics_recent_exit)) {

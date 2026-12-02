@@ -114,6 +114,7 @@ tuned for the PRoot environment.
 | `dsh-android-skills` | Mounts the AndroidHarness markdown skill library (MIT) as dsh skills |
 | `dsh-android-account` | Bridges dsh's `account` Remote namespace (sign-in, state, profile, balance, notifications) to the native app — see Section 4a |
 | `dsh-android-rea` | Exposes the on-device REA (reverse-engineering/analysis) companion as agent tools: `rea_capabilities` and `rea_analyze` (bounded evidence JSON for a workspace artifact). The native `OnDeviceRea` runner and `ReaWorkspace` UI from the fork base stay; this plugin makes REA available to the agent, not just the human |
+| `dsh-android-dev` | **REA-style dev tools** for everyday work: `dev_build`, `dev_test`, `dev_lint`, `dev_git`, `dev_search`, `dev_tree`, `dev_format`, `dev_run`, `dev_deps`, `dev_apk`, `dev_logs`, `dev_server`, `dev_profile`. Same contract as REA: bounded wall-clock budget, output capped at 32 KB, approval class per tool (read = free, write = `android-policy` gate). Native execution lives in `OnDeviceDevTools.kt`; the human-facing twin is the **Dev Console** screen |
 
 Further agent tools ride on what the stack already provides rather than new
 plugins: dsh base ships file/search/shell/web/subagent/MCP tools; the app's
@@ -351,6 +352,48 @@ be marked unsupported rather than half-working). Provider pickers are therefore
 - Claude Code is **not installed by default** — enabling the engine triggers its
   pinned install into the rootfs (keeps first-run setup small and avoids shipping
   a second agent nobody asked for).
+
+## 5b. Long runs: context compaction and aggressive cache clearing (implemented)
+
+Long agent runs die on two things — the context window and the filesystem.
+Both are handled natively, before the engine is even launched.
+
+### Context compaction (`ContextCompactor.kt`)
+
+Runs in `MainViewModel.maybeCompactContext()` immediately before each prompt
+is handed to the bridge, so the history the engine sees is always compacted.
+Three tiers, applied only when estimated usage exceeds 70 % of the budget:
+
+1. **Delete tool output** — `workItems` (tool results/activity detail) are
+   stripped from every message outside the newest 6. Tool output is usually
+   the bulk of a long session.
+2. **Summarize** — everything older than the newest 6 is folded into one
+   `⟦Earlier conversation compacted…⟧` message. The summary is produced by
+   the *same* provider/profile the chat is using (`ProviderApiClient.summarize`,
+   protocol-aware: Anthropic `x-api-key`+`anthropic-version`, OpenAI chat,
+   OpenAI responses), with an offline extractive fallback if that call fails.
+3. **Hard delete** — if still over budget, the summary is truncated and the
+   recent window loses its tool output too.
+
+Recent turns always survive verbatim so the agent never loses the current
+thread. The compacted history is persisted (`AppPreferences.saveMessages`),
+and both bridges' `buildContextPrompt` keep summary messages even when they
+would otherwise be filtered as noise.
+
+Controls: Settings → Diagnostics → **Context compaction** card (toggle,
+budget chips 60k/120k/200k/400k, usage bar, "Summarize now", "Prune tool
+output", "Delete chat history"), plus a compact meter above the chat with a
+one-tap **Compact** action. Tokens saved are accumulated in
+`AppPreferences.tokensSavedTotal` and shown in Settings.
+
+### Aggressive cache clearing (`MainViewModel.aggressiveCacheClear`)
+
+One button (Settings → Diagnostics → **Aggressive cache clear**) deletes every
+rebuildable artifact: the whole `cacheDir` (runtime output logs, dev-tool logs,
+REA job dirs), temp dirs, terminal scrollback, build log, logcat buffer, and
+folder-metadata caches. It refuses to run while anything is building or
+running, never touches workspace sources, chats, or credentials, and reports
+the bytes freed.
 
 ## 6. Risks specific to this stack
 

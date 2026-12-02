@@ -11,7 +11,12 @@ Composition (applied by `RuntimeInstaller` at runtime setup):
 2. `dsh-acp-app` — the automation-only ACP server (JSON-RPC over stdio) the
    native `AcpRuntimeBridge` speaks to.
 3. The `dsh-android-*` plugin pack from `dsh-plugins/`, installed via
-   `dsh plugin` at pinned versions.
+   `dsh plugin` at pinned versions. This includes the REA-style tool surface:
+   `dsh-android-rea` (`rea_capabilities`, `rea_analyze`) and
+   `dsh-android-dev` (`dev_build`, `dev_test`, `dev_lint`, `dev_git`,
+   `dev_search`, `dev_tree`, `dev_format`, `dev_run`, `dev_deps`, `dev_apk`,
+   `dev_logs`, `dev_server`, `dev_profile`). Both share one contract: bounded
+   wall-clock budget, capped output, read/write approval class.
 4. `cordis.patch.yml` (this directory) — overrides generated/merged by the
    native Settings UI: permission mode, budgets, provider routes, plugin
    toggles. HMR stays off.

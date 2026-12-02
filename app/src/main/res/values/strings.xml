@@ -415,4 +415,80 @@
     <string name="diagnostics_inactive_stopped">Inactive processes stopped</string>
     <string name="diagnostics_cache_busy">Wait for active work to finish before clearing output</string>
     <string name="diagnostics_cache_cleared">Disposable runtime output cleared</string>
+
+    <!-- Dev tools (REA-style) -->
+    <string name="dev_tools_title">Dev Console</string>
+    <string name="dev_tools_subtitle">Bounded tools, logged and approval-gated</string>
+    <string name="dev_tools_clear">Clear</string>
+    <string name="dev_tools_project_label">Running against</string>
+    <string name="dev_tools_no_project_short">No active project</string>
+    <string name="dev_tools_console_note">Read tools run at once. Write tools ask first. Output is saved and fed to the next prompt.</string>
+    <string name="dev_tools_output">Output</string>
+    <string name="dev_tools_passed">passed</string>
+    <string name="dev_tools_failed_short">failed</string>
+    <string name="dev_tools_write_badge">asks first</string>
+    <string name="dev_tools_approval_body">%1$s changes your workspace (budget %2$s). Run it?</string>
+    <string name="dev_tools_approval_run">Run</string>
+    <string name="dev_tools_run_now">Run</string>
+    <string name="dev_tools_busy">Wait for the current run to finish before starting a dev tool.</string>
+    <string name="dev_tools_no_project">Open a project first so the tool has a workspace.</string>
+    <string name="dev_tools_unknown">Unknown dev tool: %1$s</string>
+    <string name="dev_tools_approval_needed">%1$s needs approval.</string>
+    <string name="dev_tools_running">Running %1$s…</string>
+    <string name="dev_tools_failed">Dev tool failed: %1$s</string>
+    <string name="dev_tools_build">Build</string>
+    <string name="dev_tools_build_hint">Gradle assembleDebug — exit code and output tail</string>
+    <string name="dev_tools_test">Test</string>
+    <string name="dev_tools_test_hint">Unit tests — pass/fail counts and failing names</string>
+    <string name="dev_tools_lint">Lint</string>
+    <string name="dev_tools_lint_hint">ktlint and detekt — findings with file:line</string>
+    <string name="dev_tools_git">Git</string>
+    <string name="dev_tools_git_hint">Status, diff, log, branches</string>
+    <string name="dev_tools_search">Search</string>
+    <string name="dev_tools_search_hint">Type a query to grep the project</string>
+    <string name="dev_tools_tree">Tree</string>
+    <string name="dev_tools_tree_hint">Project tree, depth 3, 200 entries max</string>
+    <string name="dev_tools_deps">Dependencies</string>
+    <string name="dev_tools_deps_hint">Gradle dependency report for review</string>
+    <string name="dev_tools_apk">Debug APK</string>
+    <string name="dev_tools_apk_hint">Assemble a debug APK and list its size</string>
+    <string name="dev_tools_profile">Profile</string>
+    <string name="dev_tools_profile_hint">Disk use, workspace size, last APK</string>
+    <string name="dev_tools_logs">Logs</string>
+    <string name="dev_tools_logs_hint">Tail the last 200 runtime log lines</string>
+    <string name="dev_tools_format">Format</string>
+    <string name="dev_tools_format_hint">ktfmt over the workspace — rewrites files</string>
+    <string name="dev_tools_run">Run command</string>
+    <string name="dev_tools_run_hint">Type a shell command, 120s budget</string>
+    <string name="dev_tools_server">Dev server</string>
+    <string name="dev_tools_server_hint">Start or stop a server; type "stop 8080" to stop</string>
+
+    <!-- Aggressive cache clearing -->
+    <string name="cache_clear_title">Aggressive cache clear</string>
+    <string name="cache_clear_subtitle">Delete every rebuildable file: runtime logs, terminal buffers, build logs, logcat, temp dirs. Source, chats, and keys are untouched.</string>
+    <string name="cache_clear_button">Clear cache now</string>
+    <string name="cache_clear_running">Clearing caches…</string>
+    <string name="cache_cleared_bytes">Cleared %1$s of cache</string>
+    <string name="cache_clear_note">Runs only when nothing is building or running.</string>
+
+    <!-- Context compaction -->
+    <string name="compaction_title">Context compaction</string>
+    <string name="compaction_subtitle">Summarize, prune, and delete old messages before each prompt to keep long runs inside the token budget.</string>
+    <string name="compaction_enabled">Compact automatically</string>
+    <string name="compaction_budget">Token budget</string>
+    <string name="compaction_run_now">Summarize now</string>
+    <string name="compaction_prune">Prune tool output</string>
+    <string name="compaction_clear_chat">Delete chat history</string>
+    <string name="compaction_tokens_used">%1$s / %2$s tokens in this chat</string>
+    <string name="compaction_saved">%1$s tokens saved across all runs</string>
+    <string name="compaction_last">Last compaction: %1$s summarized, %2$s pruned, %3$s saved</string>
+    <string name="compaction_last_none">No compaction yet in this chat</string>
+    <string name="compaction_clear_chat_confirm">Delete every message in this chat? The chat itself is kept.</string>
+    <string name="compaction_pruned_toast">Pruned tool output from old messages</string>
+
+    <!-- Settings entry points -->
+    <string name="settings_dev_tools_title">Dev Console</string>
+    <string name="settings_dev_tools_subtitle">Build, test, lint, git, search, APK, and more</string>
+    <string name="settings_dev_tools_open">Open Dev Console</string>
+    <string name="settings_maintenance_title">Tokens &amp; storage</string>
 </resources>

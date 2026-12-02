@@ -51,6 +51,8 @@ import com.jarves.mh.network.ModelDiscoveryResult
 import com.jarves.mh.network.ProviderApiClient
 import com.jarves.mh.network.GitHubRepository
 import com.jarves.mh.runtime.ClaudeRuntimeBridge
+import com.jarves.mh.runtime.ContextCompactor
+import com.jarves.mh.runtime.OnDeviceDevTools
 import com.jarves.mh.runtime.QwenTokenGate
 import com.jarves.mh.runtime.DshRuntimeBridge
 import com.jarves.mh.runtime.AgentRegistry
@@ -289,6 +291,38 @@ private data class ImportedZipProject(
     val sourceAttachment: ChatAttachment,
 )
 
+private fun formatBytesShort(bytes: Long): String = when {
+    bytes >= 1_073_741_824 -> "%.1f GB".format(bytes / 1_073_741_824.0)
+    bytes >= 1_048_576 -> "%.1f MB".format(bytes / 1_048_576.0)
+    bytes >= 1_024 -> "%.1f kB".format(bytes / 1_024.0)
+    else -> "$bytes B"
+}
+
+/** A write-class dev tool awaiting approval. */
+data class PendingDevTool(
+    val tool: String,
+    val argument: String?,
+    val projectId: String,
+    val timeoutMs: Long,
+)
+
+/** Last dev tool run, shown in the Dev Console. */
+data class DevToolRecord(
+    val tool: String,
+    val ok: Boolean,
+    val durationMs: Long,
+    val atMillis: Long,
+)
+
+/** Result of the most recent context compaction, shown in the token meter. */
+data class CompactionMeter(
+    val savedTokens: Int,
+    val summarizedMessages: Int,
+    val prunedToolOutputs: Int,
+    val usedModelSummary: Boolean,
+    val atMillis: Long,
+)
+
 data class AppUiState(
     val startupStage: StartupStage = StartupStage.CHECKING,
     val startupProgress: Float = 0f,
@@ -304,6 +338,15 @@ data class AppUiState(
     val initialLanguageSelected: Boolean = false,
     val provider: ProviderProfile = ProviderProfile(ProviderKind.ANTHROPIC),
     val activeApiKeyName: String? = null,
+    val pendingDevTool: PendingDevTool? = null,
+    val devToolRunning: String? = null,
+    val devToolOutput: String? = null,
+    val devToolLastResult: DevToolRecord? = null,
+    val contextCompactionEnabled: Boolean = true,
+    val contextTokenBudget: Int = 120_000,
+    val contextTokensUsed: Int = 0,
+    val tokensSavedTotal: Int = 0,
+    val lastCompaction: CompactionMeter? = null,
     val themeMode: com.jarves.mh.ui.theme.AppThemeMode = com.jarves.mh.ui.theme.AppThemeMode.DARK,
     val languageCode: String = "system",
     val apiPingStatus: ApiPingStatus = ApiPingStatus.IDLE,
@@ -447,6 +490,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         else -> vault.get(profile.kind.name)
     }
 
+    private val devTools = OnDeviceDevTools(application)
     private val claudeRuntime = ClaudeRuntimeBridge(application) { profile -> secretForProfile(profile) }
     private val dshRuntime = DshRuntimeBridge(application) { profile -> secretForProfile(profile) }
     private val installer = RuntimeInstaller(application)
@@ -528,6 +572,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             provider = preferences.loadProvider(vault, initialAgentKind),
             activeApiKeyName = vault.list(preferences.loadProvider(vault, initialAgentKind).kind.name)
                 .firstOrNull(ApiKeyInfo::isActive)?.name,
+            contextCompactionEnabled = preferences.contextCompactionEnabled,
+            contextTokenBudget = preferences.contextTokenBudget,
+            tokensSavedTotal = preferences.tokensSavedTotal,
             antigravityAuth = AntigravityAuthState(
                 status = if (preferences.antigravitySignedIn) AntigravityAuthStatus.SIGNED_IN else AntigravityAuthStatus.SIGNED_OUT,
                 message = preferences.antigravityAccountEmail.takeIf(String::isNotBlank)?.let { str(R.string.vm_connected_as, it) },
@@ -1062,6 +1109,131 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             withContext(Dispatchers.Main) {
                 _state.update { it.copy(toastMessage = str(R.string.diagnostics_cache_cleared)) }
                 lastDiagnosticsRefreshAtElapsedMillis = 0L
+                refreshDeveloperDiagnostics()
+            }
+        }
+    }
+
+    /**
+     * Runs one of the REA-style dev tools (dev_build, dev_test, dev_git, ...)
+     * inside the Ubuntu runtime. Write-class tools are approval-gated.
+     */
+    fun runDevTool(tool: String, argument: String? = null) {
+        if (_state.value.isRunning) {
+            _state.update { it.copy(toastMessage = str(R.string.dev_tools_busy)) }
+            return
+        }
+        val project = _state.value.activeProject
+        if (project == null) {
+            _state.update { it.copy(toastMessage = str(R.string.dev_tools_no_project)) }
+            return
+        }
+        val spec = devTools.describe(tool)
+        if (spec == null) {
+            _state.update { it.copy(toastMessage = str(R.string.dev_tools_unknown, tool)) }
+            return
+        }
+        val (approval, budget) = spec
+        if (approval == OnDeviceDevTools.ApprovalClass.WRITE) {
+            _state.update {
+                it.copy(
+                    pendingDevTool = PendingDevTool(tool, argument, project.id, budget),
+                    toastMessage = str(R.string.dev_tools_approval_needed, tool),
+                )
+            }
+            return
+        }
+        launchDevTool(tool, argument, project.id, budget)
+    }
+
+    fun confirmPendingDevTool(approved: Boolean) {
+        val pending = _state.value.pendingDevTool ?: return
+        _state.update { it.copy(pendingDevTool = null) }
+        if (!approved) return
+        launchDevTool(pending.tool, pending.argument, pending.projectId, pending.timeoutMs)
+    }
+
+    private fun launchDevTool(tool: String, argument: String?, projectId: String, budget: Long) {
+        _state.update {
+            it.copy(devToolRunning = tool, devToolOutput = str(R.string.dev_tools_running, tool))
+        }
+        viewModelScope.launch {
+            val result = runCatching { devTools.run(tool, argument, projectId, budget) }
+            _state.update { current ->
+                val text = result.fold(
+                    onSuccess = { r ->
+                        buildString {
+                            appendLine("$ ${tool}${argument?.let { " $it" }.orEmpty()}")
+                            if (r.truncated) appendLine("(output truncated)")
+                            append(r.output.ifBlank { "(no output)" })
+                            appendLine()
+                            appendLine("[exit ${r.exitCode} · ${r.durationMs / 1000}s]")
+                        }
+                    },
+                    onFailure = { str(R.string.dev_tools_failed, it.message.orEmpty()) },
+                )
+                // Tool output is shown and also seeded into the next prompt as
+                // context so the agent sees what the tool produced.
+                current.copy(
+                    devToolRunning = null,
+                    devToolOutput = text,
+                    devToolLastResult = result.getOrNull()?.let { r ->
+                        DevToolRecord(tool, r.exitCode == 0, r.durationMs, System.currentTimeMillis())
+                    },
+                )
+            }
+        }
+    }
+
+    fun clearDevToolOutput() {
+        _state.update { it.copy(devToolOutput = null, devToolLastResult = null) }
+    }
+
+    /**
+     * Aggressive cache clearing: purges every rebuildable artifact (runtime
+     * logs, terminal buffers, build logs, logcat, workspace file caches,
+     * temp dirs) without touching source, history, or credentials.
+     */
+    fun aggressiveCacheClear() {
+        val current = _state.value
+        if (current.isRunning || current.projectTerminalRunning || current.androidBuildRunning) {
+            _state.update { it.copy(toastMessage = str(R.string.diagnostics_cache_busy)) }
+            return
+        }
+        folderMetadataCache.clear()
+        cachedRecentExitSummary = null
+        _state.update {
+            it.copy(
+                projectTerminalLines = emptyList(),
+                projectTerminalLiveOutput = "",
+                androidBuildLog = "",
+                androidLogcat = it.androidLogcat.copy(lines = emptyList()),
+                devToolOutput = null,
+                devToolLastResult = null,
+                toastMessage = str(R.string.cache_clear_running),
+            )
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            var freed = 0L
+            val app = getApplication<Application>()
+            app.cacheDir.listFiles().orEmpty().forEach { entry ->
+                val size = entry.walkBottomUp().filter(File::isFile).sumOf(File::length)
+                if (runCatching { entry.deleteRecursively() }.getOrDefault(false)) freed += size
+            }
+            listOf("tmp", "dev-tools", "rea-phone-").forEach { prefix ->
+                app.filesDir.listFiles().orEmpty()
+                    .filter { it.name.startsWith(prefix) }
+                    .forEach { dir ->
+                        val size = dir.walkBottomUp().filter(File::isFile).sumOf(File::length)
+                        if (runCatching { dir.deleteRecursively() }.getOrDefault(false)) freed += size
+                    }
+            }
+            runCatching { Runtime.getRuntime().gc() }
+            withContext(Dispatchers.Main) {
+                lastDiagnosticsRefreshAtElapsedMillis = 0L
+                _state.update {
+                    it.copy(toastMessage = str(R.string.cache_cleared_bytes, formatBytesShort(freed)))
+                }
                 refreshDeveloperDiagnostics()
             }
         }
@@ -5038,6 +5210,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         touchProject(project.id)
         persistMessages()
+        // Long runs: compact old turns before they go back to the engine.
+        maybeCompactContext()
         val history = state.value.messages // includes all messages up to now
         val runtimePrompt = if (attachments.isEmpty()) requestText else buildString {
             appendLine(requestText)
@@ -5608,6 +5782,105 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         preferences.saveProjects(_state.value.projects)
     }
 
+    /** Autosave + meter flags pushed to SettingsScreen. */
+    fun setContextCompactionEnabled(enabled: Boolean) {
+        preferences.contextCompactionEnabled = enabled
+        _state.update { it.copy(contextCompactionEnabled = enabled) }
+    }
+
+    fun setContextTokenBudget(budget: Int) {
+        val clamped = budget.coerceIn(MIN_CONTEXT_BUDGET, MAX_CONTEXT_BUDGET)
+        preferences.contextTokenBudget = clamped
+        _state.update { it.copy(contextTokenBudget = clamped) }
+    }
+
+    /** Settings action: compact the current chat now, even under the threshold. */
+    fun compactContextNow() {
+        viewModelScope.launch {
+            performCompaction(force = true)
+            persistMessages()
+        }
+    }
+
+    /** Settings action: drop tool output from all but the newest turns. */
+    fun pruneToolOutputsNow() {
+        val current = _state.value
+        val keep = current.messages.takeLast(COMPACT_KEEP_RECENT)
+        val older = current.messages.dropLast(COMPACT_KEEP_RECENT)
+        val pruned = older.map { message ->
+            if (message.workItems.isEmpty()) message else message.copy(workItems = emptyList())
+        }
+        val saved = ContextCompactor.estimateTokens(older) - ContextCompactor.estimateTokens(pruned)
+        _state.update { it.copy(messages = pruned + keep) }
+        preferences.tokensSavedTotal = preferences.tokensSavedTotal + saved.coerceAtLeast(0)
+        persistMessages()
+    }
+
+    /** Settings action: delete every message in the active chat, keep the chat. */
+    fun clearChatHistory() {
+        _state.update { it.copy(messages = emptyList(), liveProcess = emptyList(), liveThinking = false) }
+        persistMessages()
+    }
+
+    private suspend fun maybeCompactContext() {
+        if (!preferences.contextCompactionEnabled) return
+        performCompaction(force = false)
+    }
+
+    private suspend fun performCompaction(force: Boolean) {
+        val current = _state.value
+        val project = current.activeProject ?: return
+        val chatId = current.activeChatId ?: return
+        val history = current.messages
+        if (history.size <= COMPACT_KEEP_RECENT + 1) {
+            _state.update {
+                it.copy(
+                    contextTokensUsed = ContextCompactor.estimateTokens(history),
+                    contextTokensBudget = preferences.contextTokenBudget,
+                )
+            }
+            return
+        }
+        val budget = preferences.contextTokenBudget
+        val provider = current.provider
+        val summary = ContextCompactor.compactIfNeeded(
+            messages = history,
+            budgetTokens = budget,
+            force = force,
+            summarizer = { transcript ->
+                val apiKey = secretForProfile(provider).orEmpty()
+                if (apiKey.isBlank()) {
+                    null
+                } else {
+                    providerApi.summarize(
+                        baseUrl = provider.resolvedBaseUrl,
+                        model = provider.model,
+                        apiKey = apiKey,
+                        protocol = provider.kind.protocol,
+                        transcript = transcript,
+                    )
+                }
+            },
+        ) ?: return
+        _state.update {
+            it.copy(
+                messages = summary.messages,
+                contextTokensUsed = summary.tokensAfter,
+                contextTokensBudget = budget,
+                lastCompaction = CompactionMeter(
+                    savedTokens = (summary.tokensBefore - summary.tokensAfter).coerceAtLeast(0),
+                    summarizedMessages = summary.summarizedMessages,
+                    prunedToolOutputs = summary.prunedToolOutputs,
+                    usedModelSummary = summary.usedModelSummary,
+                    atMillis = System.currentTimeMillis(),
+                ),
+            )
+        }
+        preferences.tokensSavedTotal = preferences.tokensSavedTotal +
+            (summary.tokensBefore - summary.tokensAfter).coerceAtLeast(0)
+        preferences.saveMessages(project.id, chatId, summary.messages)
+    }
+
     private fun persistMessages(includeLiveProcess: Boolean = true) {
         val current = _state.value
         val project = current.activeProject ?: return
@@ -5675,6 +5948,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         /** A long-running agent can poll a managed command hundreds of times. Keep the chat
          * responsive by retaining the latest useful steps instead of composing an unbounded list. */
         private const val MAX_VISIBLE_WORK_ITEMS = 32
+        private const val COMPACT_KEEP_RECENT = 6
+        private const val MIN_CONTEXT_BUDGET = 16_000
+        private const val MAX_CONTEXT_BUDGET = 400_000
         private val DEFERRED_FOLDER_METADATA_NAMES = setOf(".git", ".gradle", "build", "node_modules")
         private const val MAX_ACTIVITY_DETAIL_CHARS = 8_000
         private const val NOISY_ITEM_SCAN_CHARS = 320

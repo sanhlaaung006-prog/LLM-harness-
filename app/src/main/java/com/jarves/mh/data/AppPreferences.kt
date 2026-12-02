@@ -36,6 +36,21 @@ class AppPreferences(private val context: Context) {
         get() = preferences.getBoolean("background_setup_complete", false)
         set(value) { preferences.edit().putBoolean("background_setup_complete", value).apply() }
 
+    /** Aggressive context compaction: summarize/delete old messages before each prompt. */
+    var contextCompactionEnabled: Boolean
+        get() = preferences.getBoolean("context_compaction_enabled", true)
+        set(value) { preferences.edit().putBoolean("context_compaction_enabled", value).apply() }
+
+    /** Token budget the history is compacted against. */
+    var contextTokenBudget: Int
+        get() = preferences.getInt("context_token_budget", 120_000)
+        set(value) { preferences.edit().putInt("context_token_budget", value).apply() }
+
+    /** Estimated tokens saved by compaction since install, for the token meter. */
+    var tokensSavedTotal: Int
+        get() = preferences.getInt("tokens_saved_total", 0)
+        set(value) { preferences.edit().putInt("tokens_saved_total", value).apply() }
+
     var initialLanguageSelected: Boolean
         get() = preferences.getBoolean("initial_language_selected", onboardingComplete || runtimeSetupComplete)
         set(value) { preferences.edit().putBoolean("initial_language_selected", value).apply() }

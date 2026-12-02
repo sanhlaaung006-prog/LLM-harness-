@@ -726,10 +726,12 @@ class ClaudeRuntimeBridge(
         // Filter out the current prompt (last user message), system greeting, and any error messages
         val priorMessages = history
             .filter { msg ->
-                (msg.fromUser || !msg.text.startsWith("Hi! Tell me")) &&
-                !msg.text.startsWith("Failed to") &&
-                !msg.text.startsWith("Error:") &&
-                !msg.text.contains("API Error")
+                // Compaction summaries always survive filtering.
+                msg.text.startsWith(ContextCompactor.SUMMARY_PREFIX) ||
+                    ((msg.fromUser || !msg.text.startsWith("Hi! Tell me")) &&
+                        !msg.text.startsWith("Failed to") &&
+                        !msg.text.startsWith("Error:") &&
+                        !msg.text.contains("API Error"))
             }
             .dropLast(1) // Drop the current prompt which was just added
             .recentWithinCharacterBudget(MAX_CONVERSATION_HISTORY_CHARACTERS)

@@ -240,6 +240,7 @@ import com.jarves.mh.model.providersForAgent
 import com.jarves.mh.model.ToolRequest
 import com.jarves.mh.model.WorkspaceEntry
 import com.jarves.mh.model.projectSlug
+import com.jarves.mh.runtime.ContextCompactor
 import com.jarves.mh.runtime.CookieSessionGate
 import com.jarves.mh.runtime.RuntimeExecutionService
 import com.jarves.mh.runtime.RuntimeSetupService
@@ -316,6 +317,7 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
     var showSkills by rememberSaveable { mutableStateOf(false) }
     var showMcpServers by rememberSaveable { mutableStateOf(false) }
     var showApiKeys by rememberSaveable { mutableStateOf(false) }
+    var showDevConsole by rememberSaveable { mutableStateOf(false) }
     var cookieLoginId by rememberSaveable { mutableStateOf<String?>(null) }
     val cookieDef = cookieLoginId?.let { CookieSessionGate.provider(it) }
     val activeProjectId = state.activeProject?.id
@@ -416,6 +418,13 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
             onBack = { showApiKeys = false },
             onCookieLogin = { cookieLoginId = it },
         )
+        showDevConsole -> DevConsoleScreen(
+            state = state,
+            onBack = { showDevConsole = false },
+            onRunTool = viewModel::runDevTool,
+            onConfirmPending = viewModel::confirmPendingDevTool,
+            onClearOutput = viewModel::clearDevToolOutput,
+        )
         showMcpServers -> McpServersScreen(onBack = { showMcpServers = false })
         showSkills -> SkillsScreen(
             projectId = activeProjectId,
@@ -445,6 +454,7 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
                 onApproval = viewModel::answerApproval,
                 onRefreshFiles = viewModel::refreshProjectFiles,
                 onLoadProjectDirectory = viewModel::loadProjectDirectory,
+                onOpenDevConsole = { showDevConsole = true },
                 onCreateWorkspaceEntry = viewModel::createWorkspaceEntry,
                 onCommitAndPush = viewModel::commitAndPushProject,
                 onRenameWorkspaceEntry = viewModel::renameWorkspaceEntry,
@@ -512,6 +522,7 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
                 onOpenSkills = { showSkills = true },
                 onOpenMcpServers = { showMcpServers = true },
                 onOpenApiKeys = { showApiKeys = true },
+                onOpenDevConsole = { showDevConsole = true },
             )
         }
     }
@@ -2519,6 +2530,7 @@ private fun RootScreenHost(
     onOpenSkills: () -> Unit,
     onOpenMcpServers: () -> Unit,
     onOpenApiKeys: () -> Unit,
+    onOpenDevConsole: () -> Unit,
 ) {
     var screen by rememberSaveable { mutableStateOf(RootScreen.PROJECTS) }
     var showQuickTerminal by rememberSaveable { mutableStateOf(false) }
@@ -2620,6 +2632,13 @@ private fun RootScreenHost(
                     onOpenSkills = onOpenSkills,
                     onOpenMcpServers = onOpenMcpServers,
                     onOpenApiKeys = onOpenApiKeys,
+                    onOpenDevConsole = onOpenDevConsole,
+                    onToggleCompaction = viewModel::setContextCompactionEnabled,
+                    onSetTokenBudget = viewModel::setContextTokenBudget,
+                    onCompactNow = viewModel::compactContextNow,
+                    onPruneToolOutput = viewModel::pruneToolOutputsNow,
+                    onClearChatHistory = viewModel::clearChatHistory,
+                    onAggressiveCacheClear = viewModel::aggressiveCacheClear,
                     showBackupDot = !state.backupFeatureSeen,
                     onBackupOpened = viewModel::markBackupFeatureSeen,
                     onSaveProvider = { profile, key ->
@@ -4529,6 +4548,7 @@ private fun WorkspaceScreen(
     onCancelAndroidBuild: () -> Unit,
     onCleanAndroid: () -> Unit,
     onInstallAndroidTools: () -> Unit,
+    onOpenDevConsole: () -> Unit = {},
 ) {
     // Leaving while a terminal command runs asks whether to stop it or keep it running.
     var confirmLeaveTerminal by rememberSaveable { mutableStateOf(false) }
@@ -4874,6 +4894,11 @@ private fun WorkspaceScreen(
                     },
                     onRemoveAttachment = onRemoveAttachment,
                     onOpenAttachment = onOpenAttachment,
+                    contextTokensUsed = state.contextTokensUsed,
+                    contextTokenBudget = state.contextTokenBudget,
+                    lastCompaction = state.lastCompaction,
+                    onCompactNow = viewModel::compactContextNow,
+                    onOpenDevConsole = onOpenDevConsole,
                     onRunInTerminal = { command ->
                         selectedTab = WorkspaceTab.TERMINAL
                         onTerminalOpened()
@@ -6393,6 +6418,64 @@ private fun createCameraPhotoUri(context: Context): Uri {
     return FileProvider.getUriForFile(context, "${context.packageName}.files", file)
 }
 
+/** Compact token meter above the chat: shows budget pressure and lets the user compact. */
+@Composable
+private fun ContextMeterRow(
+    used: Int,
+    budget: Int,
+    lastCompaction: CompactionMeter?,
+    onCompactNow: () -> Unit,
+    onOpenDevConsole: () -> Unit,
+) {
+    val ratio = (used.toFloat() / budget).coerceIn(0f, 1f)
+    val urgent = ratio >= 0.85f
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                "${ContextCompactor.formatTokens(used)} / ${ContextCompactor.formatTokens(budget)}",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (urgent) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            LinearProgressIndicator(
+                progress = { ratio },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(4.dp),
+                color = if (urgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            )
+            lastCompaction?.let { meter ->
+                Text(
+                    "−${ContextCompactor.formatTokens(meter.savedTokens)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            TextButton(
+                onClick = onCompactNow,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                modifier = Modifier.height(28.dp),
+            ) {
+                Text("Compact", style = MaterialTheme.typography.labelSmall)
+            }
+            TextButton(
+                onClick = onOpenDevConsole,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                modifier = Modifier.height(28.dp),
+            ) {
+                Text(stringResource(R.string.dev_tools_title), style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
+
 @Composable
 private fun ChatTab(
     messages: List<ChatMessage>,
@@ -6423,6 +6506,11 @@ private fun ChatTab(
     readOnly: Boolean = false,
     readOnlyBlocked: Boolean = false,
     onContinueHere: () -> Unit = {},
+    contextTokensUsed: Int = 0,
+    contextTokenBudget: Int = 0,
+    lastCompaction: CompactionMeter? = null,
+    onCompactNow: () -> Unit = {},
+    onOpenDevConsole: () -> Unit = {},
 ) {
     val view = LocalView.current
     // Keep the screen on while the selected agent is working in this chat. Released automatically
@@ -6440,6 +6528,15 @@ private fun ChatTab(
         }
     }
     Column(Modifier.fillMaxSize().imePadding()) {
+        if (contextTokenBudget > 0 && messages.isNotEmpty()) {
+            ContextMeterRow(
+                used = contextTokensUsed,
+                budget = contextTokenBudget,
+                lastCompaction = lastCompaction,
+                onCompactNow = onCompactNow,
+                onOpenDevConsole = onOpenDevConsole,
+            )
+        }
         Box(Modifier.weight(1f)) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),

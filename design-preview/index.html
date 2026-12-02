@@ -79,6 +79,16 @@
   .caption{text-align:center;color:var(--sub);font-size:12.5px;margin-top:14px;max-width:420px;
     margin-left:auto;margin-right:auto}
   .pill{font-size:10px;padding:2px 7px;border-radius:8px;background:var(--chip);color:var(--sub)}
+  /* compaction + dev console additions */
+  .toggle{width:38px;height:22px;border-radius:11px;background:#2a3540;position:relative;flex:none}
+  .toggle.on{background:var(--acc)}
+  .toggle.on:after{content:"";position:absolute;right:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#0b0f14}
+  .meter{height:6px;border-radius:3px;background:#2a3540;overflow:hidden;margin-top:8px}
+  .meter>div{height:100%;background:var(--acc)}
+  .meter.grow{flex:1;margin-top:0}
+  .card .btns{display:flex;gap:8px;margin-top:10px}
+  .card .no-btn{flex:1;text-align:center;padding:8px 10px;border-radius:11px;background:#242c36;font-size:12.5px;font-weight:600;color:var(--sub)}
+  .card pre{background:#11161c;border-radius:8px;padding:8px 10px;font-size:11px;color:#c8d2dd;white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -154,6 +164,62 @@ const screens = {
         <div class="addbtn">+ Add key</div></div>
       <div class="card"><h3>Kimi · NVIDIA NIM · OpenCode · Custom</h3>
         <div class="sub" style="padding:6px 0 0">…</div></div>
+    </div>` + nav(3)
+  },
+  "Dev Console (new)": {
+    cap:"New this week: REA-style dev tools as one-tap actions. Read tools run instantly; write tools (format, run, server) ask first. Output is capped and fed to the next prompt.",
+    html: status + `<div class="appbar"><span class="back">&#x2039;</span><div class="grow"><b>Dev Console</b><div class="sub">Bounded tools, logged and approval-gated</div></div><span class="pill">Clear</span></div>
+    <div class="content">
+      <div class="card"><div class="sub">Running against</div><div style="font-weight:600;font-size:14px">telegram-bot</div>
+        <div class="sub" style="margin-top:5px">Read tools run at once. Write tools ask first. Output is saved and fed to the next prompt.</div></div>
+      <div class="card"><div class="row"><span class="ok">&#x2713;</span><div class="grow"><b style="font-size:13.5px">Build</b>
+        <div class="sub">Gradle assembleDebug — exit code and output tail</div></div></div></div>
+      <div class="card"><div class="row"><span class="run">&#x25CF;</span><div class="grow"><b style="font-size:13.5px">Test</b>
+        <div class="sub">Unit tests — pass/fail counts and failing names</div></div></div></div>
+      <div class="card"><div class="row"><span class="chev" style="font-size:15px">&#x25B6;</span><div class="grow"><b style="font-size:13.5px">Lint</b>
+        <div class="sub">ktlint and detekt — findings with file:line</div></div></div></div>
+      <div class="card"><div class="row"><span class="chev" style="font-size:15px">&#x25B6;</span><div class="grow"><b style="font-size:13.5px">Git</b>
+        <div class="sub">Status, diff, log, branches</div></div></div></div>
+      <div class="card"><div class="row"><span class="chev" style="font-size:15px">&#x25B6;</span><div class="grow"><b style="font-size:13.5px">Search</b>
+        <div class="sub">Type a query to grep the project</div></div></div></div>
+      <div class="card"><div class="row"><span class="chev" style="font-size:15px">&#x25B6;</span><div class="grow"><b style="font-size:13.5px">Format</b>
+        <div class="sub">ktfmt over the workspace — rewrites files</div>
+        <span style="color:var(--warn);font-size:11px">asks first</span></div></div></div>
+      <div class="card"><div class="row"><b style="font-size:12.5px">Output</b><div class="grow"></div>
+        <span class="ok" style="font-size:11px">passed · 42s</span></div>
+        <pre style="font-size:11px;margin-top:8px">$ dev_test
+&gt; Task :app:testDebugUnitTest
+18 tests, 0 failures
+[exit 0 · 42s]</pre></div>
+    </div>` + nav(1)
+  },
+  "Tokens & cache (new)": {
+    cap:"New this week: aggressive context compaction (prune tool output, summarise old turns, hard delete when over budget) plus a one-tap cache clear. The chat header shows a live token meter.",
+    html: status + `<div class="appbar"><span class="back">&#x2039;</span><b>Settings</b></div>
+    <div class="content">
+      <div class="card"><h3>Dev Console</h3><div class="sub">Build, test, lint, git, search, APK, and more</div>
+        <div class="addbtn">Open Dev Console</div></div>
+      <div class="card"><h3>Aggressive cache clear</h3>
+        <div class="sub">Delete every rebuildable file: runtime logs, terminal buffers, build logs, logcat, temp dirs. Source, chats, and keys are untouched.</div>
+        <div class="addbtn">Clear cache now</div></div>
+      <div class="card"><h3>Context compaction</h3>
+        <div class="sub">Summarize, prune, and delete old messages before each prompt to keep long runs inside the token budget.</div>
+        <div class="row" style="margin-top:8px"><div class="grow" style="font-size:13px">Compact automatically</div><div class="toggle on"></div></div>
+        <div class="row" style="margin-top:8px"><div class="grow" style="font-size:13px">Token budget</div><div style="font-size:13px">120k</div></div>
+        <div class="row" style="gap:6px;margin-top:6px">
+          <span class="badge">60k</span><span class="badge b-active">120k</span><span class="badge">200k</span><span class="badge">400k</span></div>
+        <div class="meter"><div style="width:64%"></div></div>
+        <div class="sub" style="margin-top:6px">77k / 120k tokens in this chat</div>
+        <div class="sub" style="color:var(--acc)">Last compaction: 22 summarized, 14 pruned, 96k saved</div>
+        <div class="sub">318k tokens saved across all runs</div>
+        <div class="btns"><div class="no-btn">Summarize now</div><div class="no-btn">Prune tool output</div></div>
+        <div class="sub" style="color:var(--del);margin-top:8px">Delete chat history</div>
+      </div>
+      <div class="card"><div class="sub">Chat header meter</div>
+        <div class="row" style="margin-top:6px"><div style="font-size:11px">77k / 120k</div>
+          <div class="meter grow"><div style="width:64%"></div></div>
+          <span style="color:var(--acc);font-size:11px">&#8722;96k</span>
+          <span class="badge">Compact</span></div></div>
     </div>` + nav(3)
   },
   "Settings": {

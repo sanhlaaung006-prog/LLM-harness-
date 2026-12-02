@@ -13,6 +13,15 @@ with custom settings and plugins — and **Claude Code** as an optional second e
   with bash, git, node, python via apt.
 - **Native supervision:** streaming chat with tool cards, diff review, approvals,
   checkpoints, project files and terminal — on the phone.
+- **REA-style dev tools:** a Dev Console of bounded, approval-classed tools
+  (`dev_build`, `dev_test`, `dev_lint`, `dev_git`, `dev_search`, `dev_tree`,
+  `dev_format`, `dev_run`, `dev_deps`, `dev_apk`, `dev_logs`, `dev_server`,
+  `dev_profile`), executed inside the Ubuntu runtime with wall-clock budgets
+  and capped output. Same contract as REA, exposed to the agent via
+  `dsh-android-dev`.
+- **Long runs:** aggressive context compaction (prune tool output → summarise
+  old turns → hard delete when over budget) with a configurable token budget,
+  a live token meter in the chat, and one-tap aggressive cache clearing.
 
 ## Status
 

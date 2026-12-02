@@ -620,12 +620,15 @@ class DshRuntimeBridge(
     }
 
     private fun buildContextPrompt(currentPrompt: String, history: List<ChatMessage>, guestWorkspacePath: String, projectKind: ProjectKind): String {
+        // Summaries produced by context compaction are never noise; keep them
+        // even if they were generated during a failed turn.
         val priorMessages = history
             .filter { msg ->
-                (msg.fromUser || !msg.text.startsWith("Hi! Tell me")) &&
-                !msg.text.startsWith("Failed to") &&
-                !msg.text.startsWith("Error:") &&
-                !msg.text.contains("API Error")
+                msg.text.startsWith(ContextCompactor.SUMMARY_PREFIX) ||
+                    ((msg.fromUser || !msg.text.startsWith("Hi! Tell me")) &&
+                        !msg.text.startsWith("Failed to") &&
+                        !msg.text.startsWith("Error:") &&
+                        !msg.text.contains("API Error"))
             }
             .dropLast(1)
             .recentWithinCharacterBudget(MAX_CONVERSATION_HISTORY_CHARACTERS)

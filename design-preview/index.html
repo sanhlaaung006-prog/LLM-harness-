@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLM Harness — screen preview</title>
+<style>
+  :root{
+    --bg:#101418; --panel:#171c22; --card:#1e242c; --card2:#242b35;
+    --txt:#e8edf2; --sub:#9aa7b4; --acc:#4f8df7; --acc2:#39c0a0;
+    --warn:#e0a63c; --del:#e06060; --line:#2c343f; --chip:#2a3540;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,'Segoe UI',Roboto,sans-serif}
+  body{background:#0b0e12;color:var(--txt);min-height:100vh;padding:28px 16px}
+  h1{font-size:20px;text-align:center;margin-bottom:4px}
+  .note{color:var(--sub);text-align:center;font-size:13px;max-width:720px;margin:0 auto 22px}
+  .tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:24px}
+  .tabs button{background:var(--chip);border:1px solid var(--line);color:var(--txt);
+    padding:8px 14px;border-radius:20px;font-size:13px;cursor:pointer}
+  .tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+  .stage{display:flex;justify-content:center}
+  .phone{width:390px;max-width:96vw;background:var(--panel);border:1px solid var(--line);
+    border-radius:34px;padding:14px 12px 10px;box-shadow:0 18px 60px rgba(0,0,0,.5)}
+  .screen{background:var(--bg);border-radius:24px;overflow:hidden;min-height:730px;
+    display:flex;flex-direction:column;position:relative}
+  .status{display:flex;justify-content:space-between;color:var(--sub);font-size:11px;padding:8px 16px 2px}
+  .appbar{display:flex;align-items:center;gap:12px;padding:12px 16px}
+  .appbar .back{color:var(--sub);font-size:18px}
+  .appbar b{font-size:18px}
+  .content{flex:1;overflow:auto;padding:4px 14px 14px;display:flex;flex-direction:column;gap:10px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px 14px}
+  .card h3{font-size:14.5px;font-weight:600}
+  .sub{color:var(--sub);font-size:12px;margin-top:2px}
+  .row{display:flex;align-items:center;gap:10px}
+  .row .grow{flex:1}
+  .icon{width:34px;height:34px;border-radius:10px;background:var(--chip);display:flex;
+    align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  .chev{color:var(--sub)}
+  .badge{display:inline-block;font-size:10.5px;padding:2px 8px;border-radius:9px;margin-top:5px}
+  .b-dsh{background:rgba(79,141,247,.15);color:#7fabf9}
+  .b-cc{background:rgba(224,166,60,.14);color:#e5b45a}
+  .b-both{background:rgba(57,192,160,.14);color:#4fd0b2}
+  .b-active{background:rgba(57,192,160,.18);color:#4fd0b2}
+  .keyrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+  .radio{width:17px;height:17px;border-radius:50%;border:2px solid var(--sub);flex-shrink:0}
+  .radio.on{border-color:var(--acc2);box-shadow:inset 0 0 0 3.5px var(--bg), inset 0 0 0 10px var(--acc2)}
+  .mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+  .trash{color:var(--del);font-size:15px}
+  .addbtn{color:var(--acc);font-size:13px;font-weight:600;padding:8px 0 0}
+  .navbar{display:flex;border-top:1px solid var(--line);background:var(--panel)}
+  .navbar div{flex:1;text-align:center;padding:9px 0 11px;color:var(--sub);font-size:10.5px}
+  .navbar div.on{color:var(--acc)}
+  .navbar .ni{font-size:17px;display:block;margin-bottom:2px}
+  .bubble{border-radius:16px;padding:11px 13px;font-size:13.5px;max-width:86%;line-height:1.45}
+  .user{background:var(--acc);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+  .ai{background:var(--card);border:1px solid var(--line);align-self:flex-start;border-bottom-left-radius:4px}
+  .tool{border:1px solid var(--line);background:var(--card2);border-radius:12px;padding:9px 12px;
+    font-size:12px;align-self:stretch}
+  .tool .t{display:flex;gap:8px;align-items:center;font-weight:600;font-size:12.5px}
+  .ok{color:var(--acc2)} .run{color:var(--warn)}
+  .tool pre{background:#11161c;border-radius:8px;padding:8px 10px;margin-top:8px;color:#b9c6d2;
+    font-size:11px;overflow:auto;font-family:ui-monospace,Menlo,monospace}
+  .approve{position:absolute;left:10px;right:10px;bottom:64px;background:var(--card2);
+    border:1px solid var(--acc);border-radius:18px;padding:14px;box-shadow:0 -8px 30px rgba(0,0,0,.45)}
+  .approve .btns{display:flex;gap:10px;margin-top:11px}
+  .approve .btns div{flex:1;text-align:center;padding:9px 0;border-radius:11px;font-size:13px;font-weight:600}
+  .ok-btn{background:var(--acc2);color:#07211b}
+  .no-btn{background:var(--chip);color:var(--txt)}
+  .composer{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
+  .composer .field{flex:1;background:var(--card);border:1px solid var(--line);border-radius:22px;
+    padding:10px 14px;color:var(--sub);font-size:13px}
+  .send{width:40px;height:40px;border-radius:50%;background:var(--acc);display:flex;
+    align-items:center;justify-content:center}
+  .balance{display:flex;gap:10px;margin-top:10px}
+  .wallet{flex:1;background:#11161c;border-radius:12px;padding:10px}
+  .wallet .amt{font-size:17px;font-weight:700;margin-top:2px}
+  .signin{background:var(--acc);color:#fff;text-align:center;border-radius:12px;
+    padding:11px;font-weight:600;font-size:13.5px;margin-top:11px}
+  .caption{text-align:center;color:var(--sub);font-size:12.5px;margin-top:14px;max-width:420px;
+    margin-left:auto;margin-right:auto}
+  .pill{font-size:10px;padding:2px 7px;border-radius:8px;background:var(--chip);color:var(--sub)}
+</style>
+</head>
+<body>
+<h1>LLM Harness — screen preview</h1>
+<p class="note">Interactive design mockup of the native app (dark theme). The <b>API keys</b> screen reflects code now in the repo; Chat/Approval and Account reflect the Slice 1–2 designs. The terminal screen exists today — see the real screenshot in <span class="mono">docs/screenshots/</span>.</p>
+<div class="tabs" id="tabs"></div>
+<div class="stage"><div class="phone"><div class="screen" id="screen"></div></div></div>
+<p class="caption" id="caption"></p>
+<script>
+const status = `<div class="status"><span>13:21</span><span>&#x1F50B; 100%</span></div>`;
+const nav = (on) => `<div class="navbar">
+  ${['Projects','Chat','Terminal','Settings'].map((l,i)=>`<div class="${i===on?'on':''}"><span class="ni">${['&#x1F4C1;','&#x1F4AC;','&gt;_','&#x2699;'][i]}</span>${l}</div>`).join('')}
+</div>`;
+
+const screens = {
+  "Projects": {
+    cap:"Home: projects with per-project engine badge (DeepSeek Harness or Claude Code).",
+    html: status + `<div class="appbar"><b>Projects</b><div class="grow"></div><div class="icon">+</div></div>
+    <div class="content">
+      <div class="card"><div class="row"><div class="icon">&#x1F916;</div><div class="grow">
+        <h3>telegram-bot</h3><div class="sub">Python · updated 2h ago</div>
+        <span class="badge b-dsh">DeepSeek Harness</span></div><span class="chev">&#x203A;</span></div></div>
+      <div class="card"><div class="row"><div class="icon">&#x1F310;</div><div class="grow">
+        <h3>portfolio-site</h3><div class="sub">Next.js · updated yesterday</div>
+        <span class="badge b-cc">Claude Code</span></div><span class="chev">&#x203A;</span></div></div>
+      <div class="card"><div class="row"><div class="icon">&#x26A1;</div><div class="grow">
+        <h3>Quick Project</h3><div class="sub">Scratch workspace · instant</div>
+        <span class="badge b-dsh">DeepSeek Harness</span></div><span class="chev">&#x203A;</span></div></div>
+      <div class="card" style="border-style:dashed;text-align:center"><div class="sub">Import from GitHub · New project · Open folder</div></div>
+    </div>` + nav(0)
+  },
+  "Agent chat": {
+    cap:"Slice 1 target: dsh ACP semantic events rendered as native tool cards; approvals answered in-app.",
+    html: status + `<div class="appbar"><span class="back">&#x2039;</span><div class="grow">
+      <b>telegram-bot</b><div class="sub">DeepSeek Harness · deepseek-v4-flash</div></div>
+      <span class="pill">&#9679; running</span></div>
+    <div class="content">
+      <div class="bubble user">The /start command crashes. Find it and fix it.</div>
+      <div class="tool"><div class="t"><span class="ok">&#x2713;</span> read_file <span class="pill mono">bot/handlers.py</span></div></div>
+      <div class="tool"><div class="t"><span class="ok">&#x2713;</span> grep <span class="pill mono">"start_handler"</span><span class="pill">3 matches</span></div></div>
+      <div class="bubble ai">The crash is a <span class="mono">KeyError</span> — <span class="mono">context.args[0]</span> is read without checking arguments. I'll guard it and add a test.</div>
+      <div class="tool"><div class="t"><span class="ok">&#x2713;</span> edit_file <span class="pill mono">bot/handlers.py</span></div>
+        <pre>- name = context.args[0]
++ name = context.args[0] if context.args else "friend"</pre></div>
+      <div class="tool"><div class="t"><span class="run">&#x25CF;</span> shell <span class="pill mono">pytest tests/ -q</span><span class="pill">awaiting approval</span></div></div>
+    </div>
+    <div class="approve">
+      <b style="font-size:13.5px">Run command in Ubuntu runtime?</b>
+      <pre class="mono" style="background:#11161c;border-radius:8px;padding:8px 10px;margin-top:8px;font-size:11.5px">pytest tests/ -q &nbsp;·&nbsp; cwd /home/user/work/telegram-bot</pre>
+      <div class="sub" style="margin-top:6px">No network · workspace scope · 120s limit</div>
+      <div class="btns"><div class="no-btn">Deny</div><div class="ok-btn">Approve</div></div>
+    </div>
+    <div class="composer"><div class="field">Message the agent…</div><div class="send">&#x27A4;</div></div>` + nav(1)
+  },
+  "API keys (new)": {
+    cap:"Implemented this week: unified Keystore-backed key vault — pools per provider, active-key radio, engine badges. One OpenRouter key serves both engines.",
+    html: status + `<div class="appbar"><span class="back">&#x2039;</span><b>API keys</b></div>
+    <div class="content">
+      <div class="sub" style="padding:0 2px">Keys are encrypted with the Android Keystore and shared by both engines. The active key of a provider is the one used at launch.</div>
+      <div class="card"><h3>DeepSeek</h3><span class="badge b-dsh">DeepSeek Harness</span>
+        <div class="keyrow"><div class="radio on"></div><div class="grow"><div style="font-size:13px">personal</div>
+        <span class="badge b-active">Active</span></div><span class="trash">&#x1F5D1;</span></div>
+        <div class="addbtn">+ Add key</div></div>
+      <div class="card"><h3>OpenRouter</h3><span class="badge b-both">DeepSeek Harness · Claude Code</span>
+        <div class="keyrow"><div class="radio on"></div><div class="grow"><div style="font-size:13px">work</div>
+        <span class="badge b-active">Active</span></div><span class="trash">&#x1F5D1;</span></div>
+        <div class="keyrow"><div class="radio"></div><div class="grow"><div style="font-size:13px">personal</div></div><span class="trash">&#x1F5D1;</span></div>
+        <div class="addbtn">+ Add key</div></div>
+      <div class="card"><h3>Anthropic API</h3><span class="badge b-both">DeepSeek Harness · Claude Code</span>
+        <div class="sub" style="padding:8px 0 0">No keys saved</div><div class="addbtn">+ Add key</div></div>
+      <div class="card"><h3>Orca</h3><span class="badge b-both">DeepSeek Harness · Claude Code</span>
+        <div class="sub" style="padding:8px 0 0">Anthropic-compatible router · custom base URL</div>
+        <div class="addbtn">+ Add key</div></div>
+      <div class="card"><h3>Kimi · NVIDIA NIM · OpenCode · Custom</h3>
+        <div class="sub" style="padding:6px 0 0">…</div></div>
+    </div>` + nav(3)
+  },
+  "Settings": {
+    cap:"Settings with the new API keys row beside Skills and MCP servers; engine pick per project.",
+    html: status + `<div class="appbar"><b>Settings</b></div>
+    <div class="content">
+      <div class="card"><div class="row"><div class="icon">&#x1F9E9;</div><div class="grow"><h3>Skills</h3>
+        <div class="sub">Reusable task playbooks for the agent</div></div><span class="chev">&#x203A;</span></div></div>
+      <div class="card"><div class="row"><div class="icon">&#x1F517;</div><div class="grow"><h3>MCP servers</h3>
+        <div class="sub">Attach external tools over MCP</div></div><span class="chev">&#x203A;</span></div></div>
+      <div class="card" style="border-color:var(--acc)"><div class="row"><div class="icon">&#x1F511;</div><div class="grow"><h3>API keys</h3>
+        <div class="sub">Keys for DeepSeek Harness and Claude Code providers, stored encrypted on this device</div></div><span class="chev">&#x203A;</span></div></div>
+      <div class="card"><div class="row"><div class="icon">&#x1F464;</div><div class="grow"><h3>DeepSeek account</h3>
+        <div class="sub">Signed out · browser sign-in</div></div><span class="chev">&#x203A;</span></div></div>
+      <div class="card"><div class="row"><div class="icon">&#x1F916;</div><div class="grow"><h3>Coding agents</h3>
+        <div class="sub">DeepSeek Harness (installed) · Claude Code (install on demand)</div></div><span class="chev">&#x203A;</span></div></div>
+      <div class="card"><div class="row"><div class="icon">&#x1F427;</div><div class="grow"><h3>Linux runtime</h3>
+        <div class="sub">Ubuntu 24.04 arm64 · PRoot · 2.1 GB</div></div><span class="chev">&#x203A;</span></div></div>
+      <div class="card"><div class="row"><div class="icon">&#x1F3A8;</div><div class="grow"><h3>Appearance</h3>
+        <div class="sub">Dark · dynamic color</div></div><span class="chev">&#x203A;</span></div></div>
+    </div>` + nav(3)
+  },
+  "DeepSeek account": {
+    cap:"Slice 2 design: native sign-in via system browser (PKCE → loopback callback into dsh), live balance wallets, notifications, guarded sign-out.",
+    html: status + `<div class="appbar"><span class="back">&#x2039;</span><b>DeepSeek account</b></div>
+    <div class="content">
+      <div class="card" style="text-align:center;padding:22px 14px">
+        <div class="icon" style="margin:0 auto 10px;width:52px;height:52px;border-radius:16px;font-size:24px">&#x1F433;</div>
+        <h3>san@example.com</h3><div class="sub">Signed in · Platform account</div>
+        <div class="balance">
+          <div class="wallet"><div class="sub">Balance</div><div class="amt">$12.40</div></div>
+          <div class="wallet"><div class="sub">Bonus</div><div class="amt">$3.00</div></div>
+        </div>
+      </div>
+      <div class="card"><h3>Billing for DeepSeek requests</h3>
+        <div class="keyrow"><div class="radio on"></div><div class="grow" style="font-size:13px">DeepSeek account (signed in)</div></div>
+        <div class="keyrow"><div class="radio"></div><div class="grow" style="font-size:13px">API key — personal</div></div></div>
+      <div class="card"><div class="row"><div class="icon">&#x1F514;</div><div class="grow"><h3>Notifications</h3>
+        <div class="sub">1 unread from DeepSeek</div></div><span class="chev">&#x203A;</span></div></div>
+      <div class="card"><div class="row"><div class="icon">&#x23FB;</div><div class="grow"><h3 style="color:var(--del)">Sign out</h3>
+        <div class="sub">Warns if a running task bills this account</div></div></div></div>
+    </div>` + nav(3)
+  }
+};
+
+const tabs = document.getElementById('tabs');
+Object.keys(screens).forEach((k,i)=>{
+  const b=document.createElement('button');
+  b.textContent=k; if(i===0)b.className='on';
+  b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.className='');
+    b.className='on'; show(k);};
+  tabs.appendChild(b);
+});
+function show(k){document.getElementById('screen').innerHTML=screens[k].html;
+  document.getElementById('caption').textContent=screens[k].cap;}
+show('Projects');
+</script>
+</body>
+</html>

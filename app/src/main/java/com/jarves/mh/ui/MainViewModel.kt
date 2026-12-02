@@ -3390,6 +3390,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 projectChats = chats,
                 activeChatId = activeChat.id,
                 messages = msgs,
+                contextTokensUsed = ContextCompactor.estimateTokens(msgs),
+                lastCompaction = null,
+                devToolOutput = null,
+                devToolLastResult = null,
                 liveProcess = emptyList(),
                 liveThinking = false,
                 taskStartedAtMillis = null,
@@ -4371,6 +4375,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 taskFinishedAtMillis = null,
                 pendingApproval = null,
                 pendingAttachments = emptyList(),
+                // Dev tool output belongs to the project, not to one chat;
+                // reset the per-chat compaction meter for the new chat.
+                devToolRunning = null,
+                devToolOutput = null,
+                devToolLastResult = null,
+                contextTokensUsed = ContextCompactor.estimateTokens(saved),
+                lastCompaction = null,
             )
         }
     }

@@ -455,6 +455,7 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
                 onRefreshFiles = viewModel::refreshProjectFiles,
                 onLoadProjectDirectory = viewModel::loadProjectDirectory,
                 onOpenDevConsole = { showDevConsole = true },
+                onCompactNow = viewModel::compactContextNow,
                 onCreateWorkspaceEntry = viewModel::createWorkspaceEntry,
                 onCommitAndPush = viewModel::commitAndPushProject,
                 onRenameWorkspaceEntry = viewModel::renameWorkspaceEntry,
@@ -3146,6 +3147,8 @@ private fun providerTitleResource(provider: ProviderKind): Int = when (provider)
     ProviderKind.OPENCODE_ZEN -> R.string.provider_title_opencode
     ProviderKind.OPENCODE_GO -> R.string.provider_title_opencode_go
     ProviderKind.NVIDIA_NIM -> R.string.provider_title_nvidia
+    ProviderKind.ORCA -> R.string.provider_title_orca
+    ProviderKind.QWEN -> R.string.provider_title_qwen
     ProviderKind.CUSTOM -> R.string.provider_title_custom
 }
 
@@ -3177,6 +3180,8 @@ private fun ProviderChoiceRow(
         ProviderKind.OPENCODE_ZEN -> Color(0xFF22C55E)
         ProviderKind.OPENCODE_GO -> Color(0xFF0EA5E9)
         ProviderKind.NVIDIA_NIM -> Color(0xFF76B900)
+        ProviderKind.ORCA -> Color(0xFF7C6BF0)
+        ProviderKind.QWEN -> Color(0xFF9333EA)
         ProviderKind.CUSTOM -> PocketOrange
     }
     val mark = when (provider) {
@@ -3188,6 +3193,8 @@ private fun ProviderChoiceRow(
         ProviderKind.OPENCODE_ZEN -> "Z"
         ProviderKind.OPENCODE_GO -> "GO"
         ProviderKind.NVIDIA_NIM -> "NV"
+        ProviderKind.ORCA -> "OC"
+        ProviderKind.QWEN -> "Q"
         ProviderKind.CUSTOM -> "<>"
     }
 
@@ -4549,6 +4556,7 @@ private fun WorkspaceScreen(
     onCleanAndroid: () -> Unit,
     onInstallAndroidTools: () -> Unit,
     onOpenDevConsole: () -> Unit = {},
+    onCompactNow: () -> Unit = {},
 ) {
     // Leaving while a terminal command runs asks whether to stop it or keep it running.
     var confirmLeaveTerminal by rememberSaveable { mutableStateOf(false) }
@@ -4897,7 +4905,7 @@ private fun WorkspaceScreen(
                     contextTokensUsed = state.contextTokensUsed,
                     contextTokenBudget = state.contextTokenBudget,
                     lastCompaction = state.lastCompaction,
-                    onCompactNow = viewModel::compactContextNow,
+                    onCompactNow = onCompactNow,
                     onOpenDevConsole = onOpenDevConsole,
                     onRunInTerminal = { command ->
                         selectedTab = WorkspaceTab.TERMINAL

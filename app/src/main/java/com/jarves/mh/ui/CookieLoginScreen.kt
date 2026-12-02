@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
@@ -77,7 +78,7 @@ fun CookieLoginScreen(
             AndroidView(
                 modifier = Modifier.fillMaxSize().weight(1f),
                 factory = { ctx ->
-                    WebView(ctx).apply {
+                    WebView(ctx).apply wv@{
                         webViewClient = WebViewClient()
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
@@ -85,7 +86,8 @@ fun CookieLoginScreen(
                         settings.useWideViewPort = true
                         CookieManager.getInstance().apply {
                             setAcceptCookie(true)
-                            setAcceptThirdPartyCookies(this, true)
+                            // Third-party cookies are scoped to the WebView instance.
+                            setAcceptThirdPartyCookies(this@wv, true)
                         }
                         loadUrl(def.loginUrl)
                     }

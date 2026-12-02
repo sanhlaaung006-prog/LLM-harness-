@@ -5864,7 +5864,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _state.update {
                 it.copy(
                     contextTokensUsed = ContextCompactor.estimateTokens(history),
-                    contextTokensBudget = preferences.contextTokenBudget,
+                    contextTokenBudget = preferences.contextTokenBudget,
                 )
             }
             return
@@ -5894,7 +5894,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _state.update {
                 it.copy(
                     contextTokensUsed = ContextCompactor.estimateTokens(history),
-                    contextTokensBudget = budget,
+                    contextTokenBudget = budget,
                 )
             }
             return
@@ -5903,7 +5903,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 messages = summary.messages,
                 contextTokensUsed = summary.tokensAfter,
-                contextTokensBudget = budget,
+                contextTokenBudget = budget,
                 lastCompaction = CompactionMeter(
                     savedTokens = (summary.tokensBefore - summary.tokensAfter).coerceAtLeast(0),
                     summarizedMessages = summary.summarizedMessages,

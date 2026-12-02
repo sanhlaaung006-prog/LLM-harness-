@@ -437,3 +437,8 @@ the bytes freed.
   per-engine provider filtering and key reuse).
 - **Slice 4 — Polish/release:** rebrand, THIRD_PARTY_NOTICES, F-Droid/GitHub release
   pipeline, device support matrix, docs.
+
+**Shipped ahead of the slices** (native side already in the fork, waiting only on
+Slice 2's agent registration): unified API-key vault, Qwen token gate, cookie
+session gates, **Dev Console + `dsh-android-dev`**, and **context compaction +
+aggressive cache clearing** (Section 5b).

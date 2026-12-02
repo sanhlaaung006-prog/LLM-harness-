@@ -1157,7 +1157,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update {
             it.copy(devToolRunning = tool, devToolOutput = str(R.string.dev_tools_running, tool))
         }
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val result = runCatching { devTools.run(tool, argument, projectId, budget) }
             _state.update { current ->
                 val text = result.fold(
@@ -5210,9 +5210,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         touchProject(project.id)
         persistMessages()
-        // Long runs: compact old turns before they go back to the engine.
-        maybeCompactContext()
-        val history = state.value.messages // includes all messages up to now
         val runtimePrompt = if (attachments.isEmpty()) requestText else buildString {
             appendLine(requestText)
             appendLine()
@@ -5223,16 +5220,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             appendLine("These files were explicitly attached by the user. Inspect them only as needed for the request.")
             appendLine("</attached_files>")
         }
+        // Dev Console output from this turn is handed to the agent as context,
+        // so a manually run build/test does not have to be repeated by the model.
+        val devOutput = state.value.devToolOutput
+        val promptWithDevOutput = if (devOutput.isNullOrBlank()) runtimePrompt else buildString {
+            appendLine(runtimePrompt)
+            appendLine()
+            appendLine("<dev_tool_output>")
+            appendLine("Output from a dev tool the user ran in the Dev Console on this project:")
+            appendLine(devOutput.take(MAX_DEV_OUTPUT_IN_PROMPT))
+            appendLine("</dev_tool_output>")
+        }
         failedApiKeyIds.clear()
-        activeRuntimeRequest = RuntimeRetryRequest(
-            runtime = activeRuntime(),
-            project = project,
-            prompt = runtimePrompt,
-            history = history,
-            provider = state.value.provider,
-            selectedSkill = selectedSkill,
-        )
         viewModelScope.launch {
+            // Long runs: compact old turns (summarize/prune/delete) before the
+            // history is handed to the engine. Runs off the main thread so a
+            // slow summary call cannot block the chat.
+            maybeCompactContext()
+            // The user may have stopped or switched chats while the summary was
+            // in flight; only launch the session for the same still-running turn.
+            if (!_state.value.isRunning || _state.value.activeProject?.id != project.id) return@launch
+            val history = state.value.messages // includes the new message
+            activeRuntimeRequest = RuntimeRetryRequest(
+                runtime = activeRuntime(),
+                project = project,
+                prompt = promptWithDevOutput,
+                history = history,
+                provider = state.value.provider,
+                selectedSkill = selectedSkill,
+            )
             activeRuntimeRequest?.let { request ->
                 request.runtime.startSession(
                     request.project.id,
@@ -5820,6 +5836,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun clearChatHistory() {
         _state.update { it.copy(messages = emptyList(), liveProcess = emptyList(), liveThinking = false) }
         persistMessages()
+        _state.update { it.copy(contextTokensUsed = 0, lastCompaction = null) }
     }
 
     private suspend fun maybeCompactContext() {
@@ -5861,7 +5878,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
             },
-        ) ?: return
+        ) ?: run {
+            // Under budget: still keep the meter honest.
+            _state.update {
+                it.copy(
+                    contextTokensUsed = ContextCompactor.estimateTokens(history),
+                    contextTokensBudget = budget,
+                )
+            }
+            return
+        }
         _state.update {
             it.copy(
                 messages = summary.messages,
@@ -5951,6 +5977,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         private const val COMPACT_KEEP_RECENT = 6
         private const val MIN_CONTEXT_BUDGET = 16_000
         private const val MAX_CONTEXT_BUDGET = 400_000
+        private const val MAX_DEV_OUTPUT_IN_PROMPT = 12_000
         private val DEFERRED_FOLDER_METADATA_NAMES = setOf(".git", ".gradle", "build", "node_modules")
         private const val MAX_ACTIVITY_DETAIL_CHARS = 8_000
         private const val NOISY_ITEM_SCAN_CHARS = 320

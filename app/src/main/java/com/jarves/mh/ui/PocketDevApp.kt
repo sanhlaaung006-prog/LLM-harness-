@@ -6419,6 +6419,7 @@ private fun createCameraPhotoUri(context: Context): Uri {
 }
 
 /** Compact token meter above the chat: shows budget pressure and lets the user compact. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ContextMeterRow(
     used: Int,

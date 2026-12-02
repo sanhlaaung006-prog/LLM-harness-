@@ -228,6 +228,13 @@
     <string name="qwen_gate_free_tier">Free tier via Qwen account (OAuth device flow)</string>
     <string name="qwen_gate_waiting">Confirm in the browser… code %1$s</string>
     <string name="qwen_gate_failed">Sign-in failed: %1$s</string>
+    <string name="cookie_gate_title">Cookie session gates</string>
+    <string name="cookie_gate_subtitle">Sign in once in the browser — the session cookie is pulled automatically and refreshed on every use.</string>
+    <string name="cookie_gate_signin">Sign in</string>
+    <string name="cookie_gate_signout">Sign out</string>
+    <string name="cookie_gate_signed_in">Signed in · session pulled automatically</string>
+    <string name="cookie_gate_login_title">Sign in to %1$s</string>
+    <string name="cookie_gate_done">Done</string>
     <string name="api_keys_title">API keys</string>
     <string name="api_keys_settings_summary">Keys for DeepSeek Harness and Claude Code providers, stored encrypted on this device</string>
     <string name="api_keys_screen_hint">Keys are encrypted with the Android Keystore and shared by both engines. The active key of a provider is the one used at launch.</string>

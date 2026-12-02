@@ -240,6 +240,7 @@ import com.jarves.mh.model.providersForAgent
 import com.jarves.mh.model.ToolRequest
 import com.jarves.mh.model.WorkspaceEntry
 import com.jarves.mh.model.projectSlug
+import com.jarves.mh.runtime.CookieSessionGate
 import com.jarves.mh.runtime.RuntimeExecutionService
 import com.jarves.mh.runtime.RuntimeSetupService
 import com.jarves.mh.runtime.supportsArm64Runtime
@@ -315,6 +316,8 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
     var showSkills by rememberSaveable { mutableStateOf(false) }
     var showMcpServers by rememberSaveable { mutableStateOf(false) }
     var showApiKeys by rememberSaveable { mutableStateOf(false) }
+    var cookieLoginId by rememberSaveable { mutableStateOf<String?>(null) }
+    val cookieDef = cookieLoginId?.let { CookieSessionGate.provider(it) }
     val activeProjectId = state.activeProject?.id
     var draftSkill by rememberSaveable(activeProjectId, state.activeChatId) { mutableStateOf<String?>(null) }
     when {
@@ -405,7 +408,14 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
                 onToggleTheme = viewModel::toggleTheme,
                 onContinue = viewModel::finishBackgroundSetup,
             )
-        showApiKeys -> ApiKeysScreen(onBack = { showApiKeys = false })
+        cookieDef != null -> CookieLoginScreen(
+            def = cookieDef,
+            onFinished = { cookieLoginId = null },
+        )
+        showApiKeys -> ApiKeysScreen(
+            onBack = { showApiKeys = false },
+            onCookieLogin = { cookieLoginId = it },
+        )
         showMcpServers -> McpServersScreen(onBack = { showMcpServers = false })
         showSkills -> SkillsScreen(
             projectId = activeProjectId,

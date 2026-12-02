@@ -43,6 +43,7 @@ import android.content.Intent
 import androidx.core.net.toUri
 import com.jarves.mh.R
 import com.jarves.mh.data.ApiKeyVault
+import com.jarves.mh.runtime.CookieSessionGate
 import com.jarves.mh.runtime.QwenTokenGate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -64,7 +65,7 @@ import com.jarves.mh.model.providersForAgent
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ApiKeysScreen(onBack: () -> Unit) {
+fun ApiKeysScreen(onBack: () -> Unit, onCookieLogin: (String) -> Unit = {}) {
     val context = LocalContext.current
     val vault = remember { ApiKeyVault(context) }
     var revision by remember { mutableIntStateOf(0) }
@@ -127,6 +128,29 @@ fun ApiKeysScreen(onBack: () -> Unit) {
                         onAdd = { addingFor = kind },
                     )
                 }
+            }
+            item {
+                Text(
+                    stringResource(R.string.cookie_gate_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            item {
+                Text(
+                    stringResource(R.string.cookie_gate_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            items(CookieSessionGate.PROVIDERS, key = { "cookie-" + it.id }) { def ->
+                CookieGateCard(
+                    def = def,
+                    vault = vault,
+                    revision = revision,
+                    onSignIn = { onCookieLogin(def.id) },
+                    onChanged = { revision++ },
+                )
             }
         }
     }
@@ -209,6 +233,49 @@ private fun ProviderKeyCard(
  * the browser opens on the confirmation page, the app polls until the grant
  * lands, and from then on the token refreshes automatically before each run.
  */
+/**
+ * Cookie session gate card: no key entry. One tap opens the provider's login
+ * page in a WebView; the gate pulls the session cookie automatically once
+ * sign-in completes and keeps the vault snapshot fresh on every use.
+ */
+@Composable
+private fun CookieGateCard(
+    def: CookieSessionGate.ProviderDef,
+    vault: ApiKeyVault,
+    revision: Int,
+    onSignIn: () -> Unit,
+    onChanged: () -> Unit,
+) {
+    val gate = remember { CookieSessionGate(vault) }
+    val signedIn = remember(revision) { gate.isSignedIn(def) }
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(def.displayName, style = MaterialTheme.typography.titleMedium)
+            Text(
+                def.loginUrl,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (signedIn) {
+                Text(
+                    stringResource(R.string.cookie_gate_signed_in),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                TextButton(onClick = {
+                    gate.signOut(def)
+                    onChanged()
+                }) { Text(stringResource(R.string.cookie_gate_signout)) }
+            } else {
+                Button(onClick = onSignIn) {
+                    Text(stringResource(R.string.cookie_gate_signin))
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun QwenGateCard(
     vault: ApiKeyVault,

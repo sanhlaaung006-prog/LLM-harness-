@@ -216,6 +216,7 @@ or subscription account flows, with zero manual key handling.
 | Gate | Flow | Status |
 |---|---|---|
 | **Qwen** (`QwenTokenGate`) | OAuth 2.0 device flow + PKCE against `chat.qwen.ai` (same public client as the official Qwen Code CLI); OpenAI-wire tokens for the account `resource_url` (default `portal.qwen.ai/v1`, model `qwen3-coder-plus`, free daily quota) | Implemented |
+| **Cookie sessions** (`CookieSessionGate`) | WebView login → the gate automatically pulls the provider's session cookie from the WebView cookie jar (no copy/paste). Providers: Claude (`sessionKey`), ChatGPT (`__Secure-next-auth.session-token`), Gemini (`__Secure-1PSID`/`__Secure-1PSIDTS`), Perplexity (`__Secure-next-auth.session-token`), Kimi (`kimi-auth`), Copilot (`_U`) | Implemented (capture + storage + auto-refresh); per-provider web-protocol adapters are future work |
 | Static tokens | Any pasted bearer token in a provider's key pool (Claude subscription token, gateway session tokens) — stored like keys, injected at spawn | Already supported by the vault |
 | Future gates | Other device-flow providers can reuse the same pattern (gate class + card in API keys screen) | — |
 
@@ -235,6 +236,19 @@ Mechanics (all automatic after the one-tap sign-in):
 - **Engine scope:** Qwen is OpenAI-wire, so it is offered to DeepSeek Harness
   (`mh-qwen` route, `openai-completions`) and excluded from Claude Code's
   provider picker (Anthropic wire only).
+- **Cookie session mechanics:** API keys screen → provider card → one tap
+  opens the login page in a WebView (`CookieLoginScreen`); the gate polls the
+  cookie jar every second and captures the session cookie the moment sign-in
+  completes. The encrypted vault snapshot (`COOKIE_SESSION_<PROVIDER>`) is
+  what the PRoot engine reads (it cannot see Android's cookie jar);
+  `ensureFreshTokenBlocking` re-pulls from the jar on every use, so sessions
+  stay fresh with zero user action. WebView cookies persist across restarts —
+  re-login is only needed after sign-out (which expires the WebView cookie
+  too) or provider-side expiry. Caveat: Google may block Gemini login inside
+  a WebView ("browser not supported"); if so, that provider's gate needs a
+  different capture path. Each `ProviderDef` carries the web API base URL and
+  an optional `enginePoolId` so future web-protocol adapters can consume the
+  captured sessions with one-line wiring.
 
 ### Settings flow
 

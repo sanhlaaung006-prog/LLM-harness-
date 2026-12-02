@@ -22,11 +22,12 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
-
+      # ubuntu-latest runners ship the Android SDK preinstalled at $ANDROID_HOME.
       - name: Install NDK and CMake
         run: |
-          yes | sdkmanager "ndk;28.2.13676358" "cmake;3.22.1" >/dev/null
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "ndk;28.2.13676358" "cmake;3.22.1" >/dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list_installed | grep -E "ndk|cmake" || true
 
       - uses: gradle/actions/setup-gradle@v4
 

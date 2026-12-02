@@ -1,11 +1,11 @@
 name: Android debug build
 
+# Full APK builds are expensive (NDK + CMake + full Compose app), so they run
+# only on demand (Actions tab -> Run workflow) or on pushes to main — not on
+# every feature push to a working branch.
 on:
   push:
-    branches: ["**"]
-    paths-ignore:
-      - "docs/**"
-      - "**.md"
+    branches: ["main"]
   workflow_dispatch:
 
 jobs:

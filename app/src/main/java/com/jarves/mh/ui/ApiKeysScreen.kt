@@ -39,8 +39,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import android.content.Intent
+import androidx.core.net.toUri
 import com.jarves.mh.R
 import com.jarves.mh.data.ApiKeyVault
+import com.jarves.mh.runtime.QwenTokenGate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.Button
 import com.jarves.mh.model.AgentKind
 import com.jarves.mh.model.DEEPSEEK_HARNESS_PROVIDERS
 import com.jarves.mh.model.ProviderKind
@@ -102,14 +111,22 @@ fun ApiKeysScreen(onBack: () -> Unit) {
                 )
             }
             items(providers, key = { it.name }) { kind ->
-                ProviderKeyCard(
-                    kind = kind,
-                    vault = vault,
-                    revision = revision,
-                    engineLabel = engineLabelFor(kind, claudeProviders),
-                    onChanged = { revision++ },
-                    onAdd = { addingFor = kind },
-                )
+                if (kind == ProviderKind.QWEN) {
+                    QwenGateCard(
+                        vault = vault,
+                        revision = revision,
+                        onChanged = { revision++ },
+                    )
+                } else {
+                    ProviderKeyCard(
+                        kind = kind,
+                        vault = vault,
+                        revision = revision,
+                        engineLabel = engineLabelFor(kind, claudeProviders),
+                        onChanged = { revision++ },
+                        onAdd = { addingFor = kind },
+                    )
+                }
             }
         }
     }
@@ -183,6 +200,90 @@ private fun ProviderKeyCard(
                 }
             }
             TextButton(onClick = onAdd) { Text(stringResource(R.string.api_keys_add)) }
+        }
+    }
+}
+
+/**
+ * Token gate card: no key entry. One tap starts the Qwen OAuth device flow —
+ * the browser opens on the confirmation page, the app polls until the grant
+ * lands, and from then on the token refreshes automatically before each run.
+ */
+@Composable
+private fun QwenGateCard(
+    vault: ApiKeyVault,
+    revision: Int,
+    onChanged: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val gate = remember { QwenTokenGate(vault) }
+    val signedIn = remember(revision) { gate.isSignedIn() }
+    var busyText by remember { mutableStateOf<String?>(null) }
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(ProviderKind.QWEN.localizedTitle(), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.qwen_gate_free_tier),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            when {
+                busyText != null -> Text(
+                    busyText.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                signedIn -> {
+                    Text(
+                        stringResource(R.string.qwen_gate_signed_in),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    TextButton(onClick = {
+                        gate.signOut()
+                        onChanged()
+                    }) { Text(stringResource(R.string.qwen_gate_signout)) }
+                }
+                else -> Button(onClick = {
+                    scope.launch {
+                        val waiting = AppStrings.get(context, R.string.qwen_gate_waiting)
+                        val failed = AppStrings.get(context, R.string.qwen_gate_failed)
+                        busyText = "…"
+                        val outcome = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val auth = gate.startDeviceFlow()
+                                withContext(Dispatchers.Main) {
+                                    busyText = String.format(waiting, auth.userCode)
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Intent.ACTION_VIEW, auth.verificationUriComplete.toUri())
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                        )
+                                    }
+                                }
+                                val deadline = System.currentTimeMillis() + auth.expiresInSeconds * 1000L
+                                var result: QwenTokenGate.Poll = QwenTokenGate.Poll.Pending
+                                while (System.currentTimeMillis() < deadline) {
+                                    delay(auth.pollIntervalSeconds * 1000L)
+                                    result = gate.pollOnce(auth)
+                                    if (result is QwenTokenGate.Poll.Success ||
+                                        result is QwenTokenGate.Poll.Failed
+                                    ) break
+                                }
+                                result
+                            }.getOrElse { QwenTokenGate.Poll.Failed(it.message ?: "error") }
+                        }
+                        busyText = when (outcome) {
+                            is QwenTokenGate.Poll.Success -> null
+                            is QwenTokenGate.Poll.Failed -> String.format(failed, outcome.reason)
+                            else -> String.format(failed, "timeout")
+                        }
+                        onChanged()
+                    }
+                }) { Text(stringResource(R.string.qwen_gate_signin)) }
+            }
         }
     }
 }

@@ -51,6 +51,7 @@ import com.jarves.mh.network.ModelDiscoveryResult
 import com.jarves.mh.network.ProviderApiClient
 import com.jarves.mh.network.GitHubRepository
 import com.jarves.mh.runtime.ClaudeRuntimeBridge
+import com.jarves.mh.runtime.QwenTokenGate
 import com.jarves.mh.runtime.DshRuntimeBridge
 import com.jarves.mh.runtime.AgentRegistry
 import com.jarves.mh.runtime.AgentUpdateInfo
@@ -433,8 +434,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val vault = ApiKeyVault(application)
     private val preferences = AppPreferences(application)
-    private val claudeRuntime = ClaudeRuntimeBridge(application) { profile -> vault.get(profile.kind.name) }
-    private val dshRuntime = DshRuntimeBridge(application) { profile -> vault.get(profile.kind.name) }
+    private val qwenGate = QwenTokenGate(vault)
+
+    /**
+     * Token-gate aware secret lookup shared by every engine bridge. Gated
+     * providers (Qwen OAuth) refresh automatically right before launch; plain
+     * API-key providers read the active vault key as before. Bridges call this
+     * from Dispatchers.IO, so the blocking refresh is safe here.
+     */
+    private fun secretForProfile(profile: ProviderProfile): String? = when (profile.kind) {
+        ProviderKind.QWEN -> qwenGate.ensureFreshTokenBlocking() ?: vault.get(profile.kind.name)
+        else -> vault.get(profile.kind.name)
+    }
+
+    private val claudeRuntime = ClaudeRuntimeBridge(application) { profile -> secretForProfile(profile) }
+    private val dshRuntime = DshRuntimeBridge(application) { profile -> secretForProfile(profile) }
     private val installer = RuntimeInstaller(application)
     private val workspaceGit = WorkspaceGit(installer, application.cacheDir)
     private var workspaceGitRefresh = 0L

@@ -24,6 +24,15 @@ enum class ProviderKind(
     DEEPSEEK("DeepSeek", "Use your DeepSeek API key", ProviderProtocol.ANTHROPIC_GATEWAY, "https://api.deepseek.com/anthropic", "deepseek-v4-flash"),
     KIMI("Kimi", "Anthropic-compatible endpoint", ProviderProtocol.ANTHROPIC_GATEWAY, "https://api.moonshot.ai/anthropic", "kimi-k2.6", true),
     ORCA("Orca", "Anthropic-compatible router", ProviderProtocol.ANTHROPIC_GATEWAY, "", "", true),
+    QWEN(
+        "Qwen",
+        "Free Qwen account sign-in, no API key",
+        ProviderProtocol.OPENAI_CHAT,
+        "https://portal.qwen.ai/v1",
+        "qwen3-coder-plus",
+        true,
+        fixedProtocol = true,
+    ),
     OPENCODE_ZEN(
         "OpenCode Zen",
         "Models through the OpenCode Zen gateway",
@@ -98,6 +107,7 @@ val DEEPSEEK_HARNESS_PROVIDERS: Set<ProviderKind> = setOf(
     ProviderKind.LLM_ROUTER,
     ProviderKind.KIMI,
     ProviderKind.ORCA,
+    ProviderKind.QWEN,
     ProviderKind.NVIDIA_NIM,
     ProviderKind.OPENCODE_GO,
     ProviderKind.CUSTOM,
@@ -108,6 +118,7 @@ val DSH_PROTOCOL_PROVIDERS: Set<ProviderKind> = setOf(
     ProviderKind.ORCA,
     ProviderKind.OPENCODE_ZEN,
     ProviderKind.NVIDIA_NIM,
+    ProviderKind.QWEN,
     ProviderKind.CUSTOM,
 )
 
@@ -115,6 +126,7 @@ fun defaultDshApiForProvider(kind: ProviderKind): String = when (kind) {
     ProviderKind.OPENCODE_ZEN -> "openai-responses"
     ProviderKind.OPENCODE_GO -> "anthropic-messages"
     ProviderKind.NVIDIA_NIM -> "openai-completions"
+    ProviderKind.QWEN -> "openai-completions"
     else -> "anthropic-messages"
 }
 
@@ -152,7 +164,9 @@ fun providerProtocolForAgent(profile: ProviderProfile, agent: AgentKind): Provid
  */
 fun providersForAgent(agent: AgentKind): List<ProviderKind> = when (agent) {
     AgentKind.DEEPSEEK_HARNESS -> ProviderKind.entries.filter { it in DEEPSEEK_HARNESS_PROVIDERS }
-    AgentKind.CLAUDE_CODE -> ProviderKind.entries.filterNot { it == ProviderKind.OPENCODE_ZEN }
+    AgentKind.CLAUDE_CODE -> ProviderKind.entries.filterNot {
+        it == ProviderKind.OPENCODE_ZEN || it == ProviderKind.QWEN
+    }
     AgentKind.ANTIGRAVITY -> emptyList()
 }
 

@@ -220,6 +220,14 @@
     <string name="provider_title_nvidia">NVIDIA NIM</string>
     <string name="provider_title_custom">Custom API</string>
     <string name="provider_title_orca">Orca</string>
+    <string name="provider_title_qwen">Qwen</string>
+    <string name="provider_subtitle_qwen">Free Qwen account sign-in, no API key</string>
+    <string name="qwen_gate_signin">Sign in with Qwen</string>
+    <string name="qwen_gate_signout">Sign out</string>
+    <string name="qwen_gate_signed_in">Signed in · token refreshes automatically</string>
+    <string name="qwen_gate_free_tier">Free tier via Qwen account (OAuth device flow)</string>
+    <string name="qwen_gate_waiting">Confirm in the browser… code %1$s</string>
+    <string name="qwen_gate_failed">Sign-in failed: %1$s</string>
     <string name="api_keys_title">API keys</string>
     <string name="api_keys_settings_summary">Keys for DeepSeek Harness and Claude Code providers, stored encrypted on this device</string>
     <string name="api_keys_screen_hint">Keys are encrypted with the Android Keystore and shared by both engines. The active key of a provider is the one used at launch.</string>

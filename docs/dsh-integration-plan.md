@@ -207,6 +207,35 @@ normally belongs to the web UI's RPC. So the native app needs its own path to it
 cancel, 401 → grant removal, expiry event, sign-out during a running task. It is
 preview software and the account wire is a moving target.
 
+### 4b. Token gates — the third auth pillar (implemented: Qwen)
+
+Besides (1) DeepSeek account sign-in and (2) API keys, the harness supports
+**token gates**: automatic acquisition and refresh of bearer tokens from free
+or subscription account flows, with zero manual key handling.
+
+| Gate | Flow | Status |
+|---|---|---|
+| **Qwen** (`QwenTokenGate`) | OAuth 2.0 device flow + PKCE against `chat.qwen.ai` (same public client as the official Qwen Code CLI); OpenAI-wire tokens for the account `resource_url` (default `portal.qwen.ai/v1`, model `qwen3-coder-plus`, free daily quota) | Implemented |
+| Static tokens | Any pasted bearer token in a provider's key pool (Claude subscription token, gateway session tokens) — stored like keys, injected at spawn | Already supported by the vault |
+| Future gates | Other device-flow providers can reuse the same pattern (gate class + card in API keys screen) | — |
+
+Mechanics (all automatic after the one-tap sign-in):
+
+- **Sign-in:** API keys screen → Qwen card → one tap. The app starts the
+  device flow, opens the confirmation page in the browser with the user code,
+  and polls (`authorization_pending` / `slow_down` respected) until the grant
+  lands. Credentials are stored encrypted in the Keystore vault
+  (`QWEN_OAUTH_STATE`), access token mirrored into the normal provider pool.
+- **Auto-refresh:** every engine launch resolves secrets through a token-gate
+  aware lookup (`MainViewModel.secretForProfile`); a Qwen token within 5
+  minutes of expiry is refreshed transparently with the refresh token. A
+  rejected refresh clears the grant and surfaces "sign in again" (mirroring
+  Qwen Code's behavior); a transient network failure falls back to the last
+  token.
+- **Engine scope:** Qwen is OpenAI-wire, so it is offered to DeepSeek Harness
+  (`mh-qwen` route, `openai-completions`) and excluded from Claude Code's
+  provider picker (Anthropic wire only).
+
 ### Settings flow
 
 Native Compose Settings (AndroidHarness-style screens) are the single source of truth;

@@ -47,8 +47,11 @@ jobs:
         shell: bash
         run: |
           if [ ! -f build.log ]; then exit 0; fi
-          grep -n -E "^(e:|w: .*\.kt|FAILURE:|> Task .* FAILED|\* What went wrong)" build.log \
+          grep -n -E "^(e:|FAILURE:|> Task .* FAILED|C/C\+\+:|CMake Error|ninja: error|ld: error|\* What went wrong)" build.log \
             | tail -40 > errors.txt || true
+          # C/C++/CMake failures print their cause after the "What went wrong"
+          # marker, so append that block as well.
+          awk '/\* What went wrong/{flag=1} flag' build.log | head -40 >> errors.txt
           if [ ! -s errors.txt ]; then
             tail -40 build.log > errors.txt
           fi

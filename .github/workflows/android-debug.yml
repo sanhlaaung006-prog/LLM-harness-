@@ -46,19 +46,17 @@ jobs:
         if: always()
         shell: bash
         run: |
-          if [ ! -f build.log ]; then exit 0; fi
-          grep -n -E "^(e:|FAILURE:|> Task .* FAILED|C/C\+\+:|CMake Error|ninja: error|ld: error|\* What went wrong)" build.log \
-            | tail -40 > errors.txt || true
-          # C/C++/CMake failures print their cause after the "What went wrong"
-          # marker, so append that block as well.
-          awk '/\* What went wrong/{flag=1} flag' build.log | head -40 >> errors.txt
-          if [ ! -s errors.txt ]; then
-            tail -40 build.log > errors.txt
-          fi
-          SUMMARY="$(sed 's/%/%25/g; s/\r//g' errors.txt | head -c 60000)"
+          # GitHub truncates a single annotation at ~4 KB, so lead with the
+          # actual cause and drop warnings entirely.
+          : > errors.txt
+          awk '/\* What went wrong/{flag=1} flag' build.log 2>/dev/null | head -30 >> errors.txt || true
+          grep -E "^e: |CMake Error|ninja: error|ld: error|undefined reference|error:" build.log 2>/dev/null \
+            | grep -v "warning" | head -30 >> errors.txt || true
+          if [ ! -s errors.txt ]; then tail -30 build.log > errors.txt; fi
+          SUMMARY="$(sed 's/%/%25/g; s/\r//g' errors.txt | head -c 3500)"
           echo "::error title=Gradle build failed::${SUMMARY//$'\n'/%0A}"
-          grep -E "^e: " errors.txt | head -25 | while IFS= read -r line; do
-            MSG="$(printf '%s' "$line" | sed 's/%/%25/g; s/\r//g' | head -c 900)"
+          grep -E "^e: " errors.txt | head -12 | while IFS= read -r line; do
+            MSG="$(printf '%s' "$line" | sed 's/%/%25/g; s/\r//g' | head -c 800)"
             echo "::error title=Kotlin compile error::${MSG}"
           done
 

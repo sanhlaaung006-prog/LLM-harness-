@@ -161,6 +161,8 @@ jobs:
             gh release create "$TAG" --target "$GITHUB_SHA" \
               --title "Android debug build (latest)" --notes-file "$NOTES"
           gh release edit "$TAG" --title "Android debug build (latest)" --notes-file "$NOTES"
+          # Marked prerelease: debug-signed, and it should not become "latest".
+          gh release edit "$TAG" --prerelease --latest=false
           gh release upload "$TAG" \
             "$OUT/app-debug.apk" "$OUT/app-debug.apk.sha256" "$OUT/build-info.json" --clobber
           gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size)"'

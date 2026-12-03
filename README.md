@@ -46,6 +46,10 @@ docs/             Design documents + upstream references
 
 ## Download the debug build
 
+**Newest APK:** [github.com/sanhlaaung006-prog/LLM-harness-/releases/tag/android-debug-latest](https://github.com/sanhlaaung006-prog/LLM-harness-/releases/tag/android-debug-latest)
+(`app-debug.apk`, plus its `.sha256` and `build-info.json`). The release is
+refreshed on every green build.
+
 The CI workflow builds `:app:assembleOnlineDebug` and mirrors the APK onto the
 `apk-artifacts` branch (Actions artifacts are also produced). Fetch it with git:
 

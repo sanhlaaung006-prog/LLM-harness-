@@ -8,6 +8,9 @@ on:
     branches: ["main"]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -76,3 +79,27 @@ jobs:
           name: app-debug-apk
           path: app/build/outputs/apk/**/*.apk
           if-no-files-found: warn
+
+      # Actions artifacts are served from a storage host some clients cannot
+      # reach. Mirror the APK onto an orphan branch so it can be fetched with
+      # plain git over github.com.
+      - name: Publish APK to apk-artifacts branch
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find app/build/outputs/apk -name '*.apk' | head -1)"
+          test -n "$APK"
+          mkdir -p "$RUNNER_TEMP/apkout" && cd "$RUNNER_TEMP/apkout"
+          cp "$APK" app-debug.apk
+          sha256sum app-debug.apk > app-debug.apk.sha256
+          git init -q
+          git checkout -q -b apk-artifacts
+          git add app-debug.apk app-debug.apk.sha256
+          git -c user.name="apk-bot" -c user.email="apk-bot@users.noreply.github.com" \
+            commit -qm "debug APK ${GITHUB_SHA}"
+          AUTH="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic ${AUTH}" \
+            push -f "https://github.com/${GITHUB_REPOSITORY}.git" apk-artifacts
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

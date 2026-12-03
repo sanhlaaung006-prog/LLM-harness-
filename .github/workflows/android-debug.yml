@@ -89,7 +89,8 @@ jobs:
         run: |
           set -euo pipefail
           trap 'code=$?; echo "::error title=APK publish failed::line $LINENO (exit $code)"' ERR
-          APK="$(find app/build/outputs/apk -name '*.apk' | head -1)"
+          # -print -quit, not `| head -1`: SIGPIPE plus pipefail would abort.
+          APK="$(find app/build/outputs/apk -name '*.apk' -print -quit)"
           test -n "$APK"
           mkdir -p "$RUNNER_TEMP/apkout"
           cd "$RUNNER_TEMP/apkout"

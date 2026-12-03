@@ -88,22 +88,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          trap 'code=$?; echo "::error title=APK publish failed::line $LINENO (exit $code)"' ERR
           APK="$(find app/build/outputs/apk -name '*.apk' | head -1)"
           test -n "$APK"
-          mkdir -p "$RUNNER_TEMP/apkout" && cd "$RUNNER_TEMP/apkout"
+          mkdir -p "$RUNNER_TEMP/apkout"
+          cd "$RUNNER_TEMP/apkout"
           cp "$APK" app-debug.apk
           sha256sum app-debug.apk > app-debug.apk.sha256
           git init -q
-          git checkout -q -b apk-artifacts
-          git add app-debug.apk app-debug.apk.sha256
+          git add -A
           git -c user.name="apk-bot" -c user.email="apk-bot@users.noreply.github.com" \
             commit -qm "debug APK ${GITHUB_SHA}"
-          if ! OUT=$(git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" acp-artifacts 2>&1); then
-            OUT=$(git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" apk-artifacts 2>&1) || {
-              MSG=$(printf '%s' "$OUT" | sed "s/${GITHUB_TOKEN}/***/g" | head -c 2500)
-              echo "::error title=APK push failed::${MSG//$'\n'/%0A}"
-              exit 1
-            }
-          fi
+          # The branch need not exist locally: push the commit straight to it.
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            HEAD:refs/heads/apk-artifacts
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

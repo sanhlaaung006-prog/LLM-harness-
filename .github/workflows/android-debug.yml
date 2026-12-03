@@ -37,13 +37,14 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          ./gradlew --no-daemon --stacktrace --console=plain :app:assembleDebug 2>&1 | tee build.log
+          ./gradlew --no-daemon --stacktrace --console=plain :app:assembleOnlineDebug 2>&1 | tee build.log
 
       # Job logs and artifacts are served from a storage host that is not always
       # reachable for automated readers, so publish the compiler errors as
       # check-run annotations as well (that API is always readable).
       - name: Publish build errors
         if: always()
+        continue-on-error: true
         shell: bash
         run: |
           # GitHub truncates a single annotation at ~4 KB, so lead with the
@@ -73,5 +74,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: app-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/**/*.apk
           if-no-files-found: warn

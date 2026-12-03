@@ -98,7 +98,12 @@ jobs:
           git add app-debug.apk app-debug.apk.sha256
           git -c user.name="apk-bot" -c user.email="apk-bot@users.noreply.github.com" \
             commit -qm "debug APK ${GITHUB_SHA}"
-          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
-            apk-artifacts 2>&1 | sed "s/${GITHUB_TOKEN}/***/g"
+          if ! OUT=$(git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" acp-artifacts 2>&1); then
+            OUT=$(git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" apk-artifacts 2>&1) || {
+              MSG=$(printf '%s' "$OUT" | sed "s/${GITHUB_TOKEN}/***/g" | head -c 2500)
+              echo "::error title=APK push failed::${MSG//$'\n'/%0A}"
+              exit 1
+            }
+          fi
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

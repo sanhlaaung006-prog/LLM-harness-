@@ -44,6 +44,22 @@ third_party/      PRoot + libandroid-shmem (submodules), talloc
 docs/             Design documents + upstream references
 ```
 
+## Download the debug build
+
+The CI workflow builds `:app:assembleOnlineDebug` and mirrors the APK onto the
+`apk-artifacts` branch (Actions artifacts are also produced). Fetch it with git:
+
+```bash
+git fetch origin apk-artifacts
+git show origin/apk-artifacts:app-debug.apk > app-debug.apk
+sha256sum -c <(git show origin/apk-artifacts:app-debug.apk.sha256)
+adb install -r app-debug.apk
+```
+
+The `online` flavor downloads its Ubuntu runtime bundle on first run; the
+`offline` flavor (self-contained) needs the `dist/runtime-bundles/*.tar.zst`
+payloads from the upstream release, which are not in this repository.
+
 ## Building
 
 JDK 17 and the Android SDK are required.
